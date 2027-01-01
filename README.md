@@ -8,7 +8,7 @@ single web workspace for them. No agent and no Docker TCP port are required.
 [Español](README.es.md) · [Architecture](docs/architecture.md) ·
 [Security](docs/security.md) · [API](docs/openapi.yaml) · [Changelog](CHANGELOG.md)
 
-> **v0.2.0-alpha.32 — development preview, not production-certified.**
+> **v0.2.0-alpha.33 — development preview, not production-certified.**
 > Automated tests cover the server, PostgreSQL and the browser logic. The installation
 > with Docker Compose runs on GitHub on every change. Real-host coverage is partial. See [verification status](docs/verification.md).
 
@@ -19,7 +19,8 @@ Discord and Telegram, services, scheduled tasks, Linux users and their keys, ufw
 firewall of Oracle Cloud, terminal and files.
 
 **Docker:** projects, containers, images, volumes and networks; Compose files with a plan before each
-change and earlier versions to go back to; a catalog of reviewed applications; moving a project with
+change and earlier versions to go back to; a catalog of 60 applications, each one
+installed and checked every month; moving a project with
 its data to another server.
 
 **Deployment:** public and private Git repositories, webhooks, automatic updates, health checks and
@@ -42,6 +43,8 @@ updates itself with signed versions.
 
 **Not implemented yet:** mail alerts, sign-in with Google or GitHub, other DNS providers, SSH keys
 with a passphrase, rootless Docker. See the [roadmap](docs/roadmap.md).
+
+**Start here:** [deploying a website](docs/deploy-a-website.md).
 
 ## Windows, without Docker
 

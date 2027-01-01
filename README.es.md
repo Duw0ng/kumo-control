@@ -8,7 +8,7 @@ instalar agentes, migrar aplicaciones ni abrir un puerto TCP de Docker.
 [English](README.md) · [Arquitectura](docs/architecture.md) ·
 [Seguridad](docs/security.md) · [API](docs/openapi.yaml)
 
-> **v0.2.0-alpha.32: vista previa de desarrollo, no certificada para producción.**
+> **v0.2.0-alpha.33: vista previa de desarrollo, no certificada para producción.**
 > Las pruebas automáticas cubren el servidor, PostgreSQL y la lógica del navegador. La
 > instalación con Docker Compose se prueba en GitHub con cada cambio. La cobertura con
 > servidores reales es parcial. Consulta [las verificaciones](docs/verification.md).
@@ -20,7 +20,8 @@ Discord y Telegram, servicios, tareas programadas, usuarios de Linux y sus clave
 firewall de Oracle Cloud, terminal y archivos.
 
 **Docker:** proyectos, contenedores, imágenes, volúmenes y redes; archivos de Compose con un plan
-antes de cada cambio y versiones anteriores para volver; un catálogo de aplicaciones revisadas;
+antes de cada cambio y versiones anteriores para volver; un catálogo de 60
+aplicaciones, que se instalan y comprueban cada mes;
 mudanza de un proyecto con sus datos a otro servidor.
 
 **Despliegue:** repositorios de Git públicos y privados, webhooks, actualización automática, control
@@ -43,6 +44,8 @@ solo con versiones firmadas.
 
 **Todavía no:** avisos por mail, entrada con Google o GitHub, otros proveedores de DNS, claves SSH con
 frase de paso, Docker sin root. Ver el [roadmap](docs/roadmap.md).
+
+**Empieza aquí:** [desplegar una web](docs/desplegar-una-web.md).
 
 ## Windows, sin Docker
 

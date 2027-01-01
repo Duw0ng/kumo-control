@@ -285,3 +285,12 @@ Protection prevents mistakes, not attacks: anyone with the administrator session
 - A version that runs is a program with the keys of the servers: being on trial prevents accidents, not a malicious version. Against that there is only the signature.
 - The first update from alpha.29 in a server uses the script of alpha.29, which does not know about the trial; from alpha.30 on it is always used. In a computer it already works from alpha.28.
 - The signer refuses a version that does not say its commit, so a build for tests cannot be signed by mistake.
+
+## v0.2.0-alpha.33: review of the panel
+
+Reviewed by reading: sessions, second factor, permissions of every route, what each account sees, origin of requests, webhooks, commands sent over SSH, links and content from outside. Not reviewed yet: the contents of copies brought from a hostile server, and load.
+
+- The second factor has its own limit by account. Nobody reaches it without the password, so it cannot be used to lock somebody out.
+- Managing a server means a terminal in it. In the one where Kumo lives, that is the `.env` with the master key, so only administrators may manage it. An operator may still stop its containers.
+- A permission given before this version stays: check it in Users.
+- Accounts that are not administrators can only check sites with an address of the Internet.

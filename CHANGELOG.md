@@ -3,6 +3,27 @@
 The project follows Semantic Versioning. Development previews must not be
 mistaken for validated production releases.
 
+## [0.2.0-alpha.33] — 2027-01-01 (catalog and security)
+
+### Added
+- The catalog goes from 13 to 60 applications, with a search and groups: websites, databases, files,
+  notes, media, development, monitoring, artificial intelligence, home and games. GitHub installs
+  each one and waits until it answers, now and every month.
+- It says which applications have no image for ARM servers.
+- A guide to deploy a website.
+
+### Security
+- Wrong codes of the second factor are also counted by account, not only by address.
+- Many passwords sent at once are refused before they are checked.
+- Who manages the server where Kumo lives could read its keys without being an administrator. That
+  permission cannot be given any more, and installing Kumo tells who has it.
+- Checking a site cannot be used to look around the network of Kumo.
+- The link of a new version only leads to GitHub.
+
+### Fixed
+- The folders of a project where files are uploaded belong to you, not to root.
+- The date of a new version, and an icon that Windows did not show.
+
 ## [0.2.0-alpha.32] — 2027-01-01 (first update from GitHub)
 
 The first version that Kumo installs by itself from its public page.

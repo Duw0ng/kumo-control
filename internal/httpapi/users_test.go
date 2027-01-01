@@ -340,6 +340,16 @@ func TestListsAreFiltered(t *testing.T) {
 	}
 }
 
+// Managing the server where Kumo lives is the same as being an administrator.
+func TestServerOfKumoIsNotManagedByOthers(t *testing.T) {
+	p := newPeople(t)
+	id, _ := p.add("ana", `{"srv":"operate"}`, false)
+	p.api.home.state = &model.Home{Server: "srv"}
+	body := `{"password":"` + ownPassword + `","grants":{"srv":"`
+	p.want(p.owner, "PUT", "/users/"+id, body+`manage"}}`, 400, "home_grant")
+	p.want(p.owner, "PUT", "/users/"+id, body+`operate"}}`, 200, "")
+}
+
 func TestRevocationIsImmediate(t *testing.T) {
 	p := newPeople(t)
 	id, c := p.add("ana", `{"srv":"manage"}`, false)

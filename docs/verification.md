@@ -495,3 +495,13 @@ Second external review. Its four findings about recovery were confirmed in the c
 | alpha.31 signed, published, found and downloaded from GitHub by the code that Kumo uses, all its files | PASS |
 | alpha.32: `go vet`, `go test -race ./...`, types, format, 63 tests of the panel | PASS |
 | An update from the panel in Windows | NOT RUN |
+
+## v0.2.0-alpha.33 (2027-01-01)
+
+| Check | Result |
+|---|---|
+| The first update from the panel in a real Windows, alpha.31 to alpha.32, from GitHub | PASS, by the maintainer |
+| 60 applications of the catalog installed on GitHub with their defaults: they answer, stay up 20 seconds and have an image for ARM | PASS. Not checked: using each one, its HTTPS, or running it on ARM |
+| `go vet`, `go test -race ./...` with PostgreSQL, types, format, 65 tests of the panel | PASS |
+| Search and groups of the catalog in a browser, also at 390 pixels | PASS |
+| Folders to upload files, in a real server over SSH | PASS: they belong to the user |
