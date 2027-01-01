@@ -51,6 +51,7 @@ esac`
 			for name, text := range map[string]string{
 				"kumo/kumo-control/.env": "KUMO_VERSION='2'\n", "kumo/kumo-control/.env.before": "KUMO_VERSION='1'\n",
 				"kumo/kumo-control/compose.yaml": "new", "kumo/kumo-control/compose.before": "old",
+				"kumo/kumo-control/compose.override.yaml": "# kumo:network new", "kumo/kumo-control/.extra.before": "# kumo:network old",
 				"kumo/kumo-control/.kumo-home": "old", "kumo/kumo-control/.home.before": "old", "kumo/kumo-control/.home.next": "new",
 			} {
 				os.WriteFile(filepath.Join(home, name), []byte(text), 0o600)
@@ -78,6 +79,9 @@ esac`
 					t.Fatalf("it erased what serves to go back\n%s\n%s", text, asked)
 				}
 				return
+			}
+			if network := map[string]string{"1": "# kumo:network old", "2": "# kumo:network new"}[x.version]; read("compose.override.yaml") != network || read(".extra.before") != "" {
+				t.Fatal("the network of the proxy does not belong to this version", read("compose.override.yaml"))
 			}
 			if read(".env") != "KUMO_VERSION='"+x.version+"'" || read(".kumo-home") != x.marker || read(".env.before") != "" || read(".kumo-phase") != "" {
 				t.Fatalf("version %s, note %s\n%s", read(".env"), read(".kumo-home"), text)

@@ -294,3 +294,7 @@ Reviewed by reading: sessions, second factor, permissions of every route, what e
 - Managing a server means a terminal in it. In the one where Kumo lives, that is the `.env` with the master key, so only administrators may manage it. An operator may still stop its containers.
 - A permission given before this version stays: check it in Users.
 - Accounts that are not administrators can only check sites with an address of the Internet.
+
+## v0.2.0-alpha.34: Kumo behind a proxy in a container
+
+- With a domain, and a proxy that is a container, Kumo joins the network of the proxy. The other projects of that network can reach its page without the proxy, and say that they come from another address: the limit of attempts by address does not stop them. The second factor, its limit by account, and the accepted origin still apply. The database stays in a network apart.

@@ -32,6 +32,9 @@ type HomePlan struct {
 	Proxy     bool       `json:"proxy"` // ready for a domain
 	Problems  []MoveNote `json:"problems"`
 	Notes     []MoveNote `json:"notes"`
+	// Administrators of the one installed there without a second factor, by
+	// name; "?" when it could not be asked.
+	Factor string `json:"-"`
 }
 
 // HomeFiles is what the server needs to run Kumo.

@@ -99,6 +99,28 @@ services:
 
 func (c proxyContainer) service() string { return c.Labels[labelService] }
 
+// network is the one where the proxy can find other containers by their name,
+// or empty.
+func (p *proxy) network() string {
+	if p.onHost() {
+		return ""
+	}
+	options := []string{}
+	for n := range p.unit.NetworkSettings.Networks {
+		if n != "bridge" && networkName.MatchString(n) { // the default one has no names
+			options = append(options, n)
+		}
+	}
+	slices.Sort(options)
+	if home := p.unit.Labels[labelProject] + "_default"; slices.Contains(options, home) {
+		return home
+	}
+	if len(options) == 0 {
+		return ""
+	}
+	return options[0]
+}
+
 // joinPlan decides the network and refuses if a name would become ambiguous:
 // Docker answers a service name with any container that has it in a shared
 // network, so visits or passwords could reach the wrong project.
@@ -118,20 +140,8 @@ func (p *proxy) joinPlan(name string) (target proxyContainer, network string, de
 	if mode := target.HostConfig.NetworkMode; mode == "host" || mode == "none" || strings.HasPrefix(mode, "container:") {
 		return target, "", false, ErrJoinNetwork
 	}
-	options := []string{}
-	for n := range p.unit.NetworkSettings.Networks {
-		if n != "bridge" && networkName.MatchString(n) {
-			options = append(options, n)
-		}
-	}
-	if len(options) == 0 {
+	if network = p.network(); network == "" {
 		return target, "", false, ErrJoinNetwork
-	}
-	slices.Sort(options)
-	home := p.unit.Labels[labelProject] + "_default"
-	network = options[0]
-	if slices.Contains(options, home) {
-		network = home
 	}
 	mine, others, projects := map[string]bool{}, map[string]bool{}, map[string]map[string]bool{}
 	for _, c := range p.all {

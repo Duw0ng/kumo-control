@@ -63,7 +63,7 @@ func TestPackHome(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "web", "assets", "a.js"), []byte("x"), 0o600)
 	os.WriteFile(filepath.Join(dir, "kumo"), []byte("program"), 0o600)
 	var out bytes.Buffer
-	if e := packHome(&out, model.HomeFiles{Binary: filepath.Join(dir, "kumo"), Web: filepath.Join(dir, "web")}, "A='b'\n"); e != nil {
+	if e := packHome(&out, model.HomeFiles{Binary: filepath.Join(dir, "kumo"), Web: filepath.Join(dir, "web")}, "A='b'\n", ""); e != nil {
 		t.Fatal(e)
 	}
 	to := t.TempDir()
@@ -78,14 +78,14 @@ func TestPackHome(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(to, "next", "web", "assets", "a.js")); string(b) != "x" {
 		t.Fatal("the panel is not whole")
 	}
-	if e := packHome(&bytes.Buffer{}, model.HomeFiles{Binary: filepath.Join(dir, "missing"), Web: dir}, ""); e == nil {
+	if e := packHome(&bytes.Buffer{}, model.HomeFiles{Binary: filepath.Join(dir, "missing"), Web: dir}, "", ""); e == nil {
 		t.Fatal("packed without the program")
 	}
 }
 
 func TestOccupied(t *testing.T) {
-	p := model.Proxy{Sites: []model.Site{{Host: "example.com", Target: "web:80"}, {Host: "kumo.example.com", Target: ":8090"}}, Others: []string{"blog.example.com"}}
-	for host, want := range map[string]bool{"example.com": true, "blog.example.com": true, "kumo.example.com": false, "new.example.com": false} {
+	p := model.Proxy{Sites: []model.Site{{Host: "example.com", Target: "web:80"}, {Host: "kumo.example.com", Target: ":8090"}, {Host: "panel.example.com", Target: "kumo-control-kumo-1:8080"}}, Others: []string{"blog.example.com"}}
+	for host, want := range map[string]bool{"example.com": true, "blog.example.com": true, "kumo.example.com": false, "panel.example.com": false, "new.example.com": false} {
 		if occupied(p, host, 8090) != want {
 			t.Error(host)
 		}

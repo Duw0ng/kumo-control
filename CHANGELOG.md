@@ -3,6 +3,20 @@
 The project follows Semantic Versioning. Development previews must not be
 mistaken for validated production releases.
 
+## [0.2.0-alpha.34] — 2027-01-01 (Kumo with a domain)
+
+### Added
+- Kumo in a server can have a domain when the web proxy is a container: it joins the private network
+  of the proxy and opens no port. Going back to private takes it out.
+- When the proxy cannot reach a project that you publish, Kumo offers to connect them at once,
+  instead of leaving an error 502.
+
+### Security
+- Before putting on the Internet a Kumo that already lives in a server, the second factor is asked to
+  the accounts of that one. Before, the ones of the computer were looked at.
+- The database of Kumo has a name of its own, which a project of the same network cannot take by
+  having a service called `db`.
+
 ## [0.2.0-alpha.33] — 2027-01-01 (catalog and security)
 
 ### Added

@@ -505,3 +505,16 @@ Second external review. Its four findings about recovery were confirmed in the c
 | `go vet`, `go test -race ./...` with PostgreSQL, types, format, 65 tests of the panel | PASS |
 | Search and groups of the catalog in a browser, also at 390 pixels | PASS |
 | Folders to upload files, in a real server over SSH | PASS: they belong to the user |
+
+## v0.2.0-alpha.34 (2027-01-01)
+
+| Check | Result |
+|---|---|
+| A project of the catalog published with a domain in the server of the maintainer | PASS, by the maintainer; it needed the button for the proxy |
+| Kumo in a real server over SSH, behind a Caddy in a container: private, domain, again, and back to private. HTTPS answers, the page that was there stays, the data stays | PASS, with a local certificate |
+| The same with a service called `db` in the network of the proxy | PASS |
+| Domain with the second factor only in the Kumo of the computer, or in none | Refused |
+| An update taken back keeps the network that its version had | PASS, in `go test` with a simulated Docker |
+| Publishing a project that only listens in 127.0.0.1, in a browser | PASS, until the page answers |
+| `go vet`, `go test -race ./...`, types, format, 65 tests of the panel | PASS |
+| A domain of Let's Encrypt for Kumo itself | NOT RUN |

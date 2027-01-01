@@ -89,6 +89,8 @@ func ErrorInfo(e error) (code, message string) {
 		return "home_stuck", ErrHomeStuck.Error()
 	case errors.Is(e, ErrHomeGone):
 		return "home_gone", ErrHomeGone.Error()
+	case errors.Is(e, ErrHomeFactor):
+		return "home_factor", ErrHomeFactor.Error()
 	case errors.Is(e, ErrHomeRefused):
 		return "home_refused", ErrHomeRefused.Error()
 	case errors.Is(e, ErrMoveSame):

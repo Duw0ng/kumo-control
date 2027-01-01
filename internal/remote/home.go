@@ -31,6 +31,7 @@ var (
 	ErrHomeData    = errors.New("the data of Kumo could not be passed")
 	ErrHomeStuck   = errors.New("the update failed and so did going back")
 	ErrHomeGone    = errors.New("there is no Kumo in that server")
+	ErrHomeFactor  = errors.New("the administrators need the second factor before putting Kumo on the Internet")
 	ErrHomeRefused = errors.New("the server is not ready for Kumo")
 
 	homeVersion = regexp.MustCompile(`^[0-9A-Za-z.-]{1,40}$`)
@@ -52,7 +53,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    networks: [database]
+    networks:
+      database:
+        aliases: [kumo-control-db] # any project of the proxy's network may have a "db"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kumo -d kumo"]
       interval: 5s
@@ -66,7 +69,7 @@ services:
     image: kumo-control:${KUMO_VERSION:?}
     pull_policy: never
     environment:
-      DATABASE_URL: postgres://kumo:${POSTGRES_PASSWORD}@db:5432/kumo?sslmode=disable
+      DATABASE_URL: postgres://kumo:${POSTGRES_PASSWORD}@kumo-control-db:5432/kumo?sslmode=disable
       KUMO_MASTER_KEY: ${KUMO_MASTER_KEY:?}
       KUMO_PREVIOUS_MASTER_KEY: ${KUMO_PREVIOUS_MASTER_KEY:-}
       KUMO_ADMIN_PASSWORD: ${KUMO_ADMIN_PASSWORD:?}
@@ -132,6 +135,10 @@ const (
 	// homeLock is next to the folder, which an installation may erase. Whoever
 	// holds it is the only one that changes the Kumo of that server.
 	homeLock = ".kumo-control.lock"
+	// homeExtra puts Kumo in the network of a proxy that is a container: from
+	// there it cannot reach a port that only listens in the server itself.
+	homeExtra = "compose.override.yaml"
+	homeName  = model.HomeProject + "-kumo-1"
 )
 
 // homeRecovery is shared by the installation and by the script that stays in
@@ -174,14 +181,17 @@ back() {
   'kumo kumo_failed') ;; # both names had changed already
   *) echo "databases: $there"; return 1;;
   esac
-  cp -p .env.before .env && cp -p compose.before compose.yaml && { [ ! -f .home.before ] || cp -p .home.before ` + homeMarker + `; } && docker compose up -d && healthy || return 1
+  cp -p .env.before .env && cp -p compose.before compose.yaml && { [ ! -f .home.before ] || cp -p .home.before ` + homeMarker + `; } &&
+  if [ -f .extra.before ]; then cp -p .extra.before ` + homeExtra + `; else ours && rm -f ` + homeExtra + `; fi; docker compose up -d && healthy || return 1
   phase returned && tidy; }
+# One that somebody else wrote is left alone.
+ours() { [ ! -f ` + homeExtra + ` ] || head -n 1 ` + homeExtra + ` | grep -q '^# kumo:network '; }
 # The note of the version goes first; what serves to go back, last.
 kept() { { [ ! -f .home.next ] || mv -f .home.next ` + homeMarker + `; } && phase kept && confirm && tidy; }
 # Until this, the new version changes nothing (internal/httpapi/trial.go).
 confirm() { n=0; until docker compose exec -T db psql -U kumo -d kumo -v ON_ERROR_STOP=1 -qc "DELETE FROM settings WHERE key='home.trial'" </dev/null; do n=$((n+1)); [ $n -lt 5 ] || return 1; sleep 2; done; }
 tidy() {
-  rm -f .env.before compose.before .home.before .home.next .env.keep compose.keep .env.mixed compose.next data.kumoself .kumo-back
+  rm -f .env.before compose.before .home.before .home.next .env.keep compose.keep .env.mixed compose.next data.kumoself .kumo-back .extra.before extra.next
   sql "DROP DATABASE IF EXISTS kumo_before WITH (FORCE)"; sql "DROP DATABASE IF EXISTS kumo_failed WITH (FORCE)"
   rm -f .kumo-phase && sync; unwatch; return 0; }
 # An update that was cut.
@@ -228,6 +238,7 @@ printf '@busy %s\n' "$(ss -H -tln 2>/dev/null | awk '{print $4}' | sed 's/.*://'
 for c in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem; do [ -s "$c" ] && { echo "@certs $c"; break; }; done
 { [ -f "$d/.env.before" ] || [ -f "$d/.kumo-phase" ]; } && printf '@cut %s\n' "$(sed -n "s/^KUMO_VERSION='\{0,1\}\([0-9A-Za-z.-]*\).*/\1/p" "$d/.env" | head -n 1)"
 docker volume inspect ` + model.HomeProject + `_postgres_data >/dev/null 2>&1 && echo '@volume yes'
+[ -f "$d/` + homeMarker + `" ] && printf '@factor %s\n' "$(cd "$d" && docker compose exec -T db psql -U kumo -d kumo -v ON_ERROR_STOP=1 -qtAc "SELECT string_agg(name, ', ' ORDER BY name) FROM users WHERE admin AND NOT disabled AND totp_secret IS NULL" </dev/null 2>/dev/null || echo '?')"
 if command -v flock >/dev/null 2>&1; then l="$HOME/kumo/` + homeLock + `"; [ -e "$l" ] && ! flock -n "$l" true 2>/dev/null && echo '@working yes'; else echo '@lock no'; fi
 [ -f "$d/.kumo-busy" ] && kill -0 "$(cat "$d/.kumo-busy")" 2>/dev/null && echo '@working yes'
 command -v crontab >/dev/null 2>&1 && { pgrep -x cron || pgrep -x crond; } >/dev/null 2>&1 || echo '@cron no'
@@ -307,7 +318,7 @@ func (c *connection) home(ctx context.Context, s model.Server) (*homeSite, error
 				at.Version = v // the note was not written yet
 				note("cut", "")
 			}
-			p.Installed, p.Port = &at, at.Port
+			p.Installed, p.Port, p.Factor = &at, at.Port, seen["@factor"]
 			if update.Newer(at.Version, model.Version) { // the older one would not understand the database
 				problem("newer", at.Version)
 			}
@@ -322,7 +333,7 @@ func (c *connection) home(ctx context.Context, s model.Server) (*homeSite, error
 		}
 	}
 	if h.proxy, e = detectProxy(ctx, c); e == nil {
-		p.Proxy = h.proxy.Ready && h.proxy.onHost() && h.proxy.HTTPS
+		p.Proxy = h.proxy.Ready && h.proxy.HTTPS && (h.proxy.onHost() || h.proxy.network() != "")
 	}
 	return h, nil
 }
@@ -415,10 +426,11 @@ else
   settle || return 26
   [ -n "$p" ] || [ "$(version)" = "$old" ] || return 28
   old=$(version)
-  rm -rf next data.kumoself .env.next
+  rm -rf next data.kumoself .env.next extra.next
 fi
 echo $$ >.kumo-busy # for the versions before alpha.29
-mv "$in/next" next && mv "$in/.env.next" .env.next && { [ ! -f "$in/data.kumoself" ] || mv "$in/data.kumoself" data.kumoself; } || return 20
+mv "$in/next" next && mv "$in/.env.next" .env.next && { [ ! -f next/` + homeExtra + ` ] || mv next/` + homeExtra + ` extra.next; } && { [ ! -f "$in/data.kumoself" ] || mv "$in/data.kumoself" data.kumoself; } || return 20
+[ ! -f extra.next ] || ours || { rm -rf next extra.next .env.next data.kumoself; return 28; }
 echo '== image'
 cp ` + quote(certs) + ` "next/certs.pem" && docker build -q -t "kumo-control:$new" next || { rm -rf next data.kumoself .env.next; [ $fresh = yes ] && undo_new; return 21; }
 mv next/compose.yaml compose.next && rm -rf next
@@ -433,7 +445,7 @@ if ! docker run --rm --add-host host.docker.internal:host-gateway "kumo-control:
   docker run --rm "kumo-control:$new" reach ` + quote(net.JoinHostPort(host, strconv.Itoa(ssh))) + ` >/dev/null 2>&1 || echo '@note alone'
 fi
 if [ $fresh = yes ]; then
-  mv compose.next compose.yaml && mv .env.next .env || { undo_new; return 20; }
+  mv compose.next compose.yaml && mv .env.next .env && { [ ! -f extra.next ] || mv extra.next ` + homeExtra + `; } || { undo_new; return 20; }
   echo '== database'
   database || { undo_new; return 21; }
   echo '== data'
@@ -455,10 +467,10 @@ else
   sql "DROP DATABASE IF EXISTS kumo_before WITH (FORCE)" && sql "DROP DATABASE IF EXISTS kumo_failed WITH (FORCE)" && sql "CREATE DATABASE kumo_before TEMPLATE kumo" && same &&
   docker compose exec -T db pg_dump -U kumo -Fc kumo >"$dump.part" </dev/null && [ -s "$dump.part" ] && mv "$dump.part" "$dump" &&
   cp -p ` + homeMarker + ` .home.before && printf '%s\n' ` + quote(string(marker)) + ` >.home.next &&
-  cp -p compose.yaml compose.before && cp -p .env .env.before && phase swap || {
+  { [ ! -f ` + homeExtra + ` ] || cp -p ` + homeExtra + ` .extra.before; } && cp -p compose.yaml compose.before && cp -p .env .env.before && phase swap || {
     rm -f "$dump.part"; tidy; docker compose up -d; return 24; }
   echo '== start'
-  mv .env.mixed .env && mv compose.next compose.yaml && { [ ! -f data.kumoself ] || docker compose run --rm -T kumo import --replace - <data.kumoself; } && phase try &&
+  mv .env.mixed .env && mv compose.next compose.yaml && { if [ -f extra.next ]; then mv extra.next ` + homeExtra + `; elif ours; then rm -f ` + homeExtra + `; fi; } && { [ ! -f data.kumoself ] || docker compose run --rm -T kumo import --replace - <data.kumoself; } && phase try &&
   docker compose exec -T db psql -U kumo -d kumo -v ON_ERROR_STOP=1 -qc "INSERT INTO settings(key, value) VALUES ('home.trial', convert_to('$new', 'UTF8')) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value" </dev/null &&
   docker compose up -d && healthy || {
     docker compose logs --no-log-prefix --tail 8 kumo
@@ -504,7 +516,7 @@ func (c *connection) pour(ctx context.Context, script string, write func(io.Writ
 }
 
 // packHome sends the program, the panel and the files around them.
-func packHome(w io.Writer, f model.HomeFiles, env string) error {
+func packHome(w io.Writer, f model.HomeFiles, env, extra string) error {
 	zip := gzip.NewWriter(w)
 	out := tar.NewWriter(zip)
 	add := func(name string, mode int64, size int64, r io.Reader) error {
@@ -546,8 +558,8 @@ func packHome(w io.Writer, f model.HomeFiles, env string) error {
 			return file(name, 0o644, p)
 		})
 	}
-	for name, text := range map[string]string{"next/Dockerfile": homeImage, "next/compose.yaml": homeCompose, ".env.next": env} {
-		if e == nil {
+	for name, text := range map[string]string{"next/Dockerfile": homeImage, "next/compose.yaml": homeCompose, "next/" + homeExtra: extra, ".env.next": env} {
+		if e == nil && text != "" {
 			e = add(name, 0o600, int64(len(text)), strings.NewReader(text))
 		}
 	}
@@ -557,7 +569,9 @@ func packHome(w io.Writer, f model.HomeFiles, env string) error {
 // occupied tells whether a name already shows something else: publishing Kumo
 // there would take that page off.
 func occupied(p model.Proxy, host string, port int) bool {
-	return covers(p.Others, host) || slices.ContainsFunc(p.Sites, func(x model.Site) bool { return x.Host == host && x.Target != ":"+strconv.Itoa(port) })
+	return covers(p.Others, host) || slices.ContainsFunc(p.Sites, func(x model.Site) bool {
+		return x.Host == host && x.Target != ":"+strconv.Itoa(port) && x.Target != homeName+":8080"
+	})
 }
 
 // InstallHome puts this version of Kumo in a server, or updates the one there.
@@ -581,6 +595,11 @@ func (r SSH) InstallHome(ctx context.Context, s model.Server, key []byte, want m
 	if len(h.plan.Problems) > 0 || want.Mode == model.HomeDomain && (!h.plan.Proxy || !ValidSiteHost(want.Host)) {
 		return want, false, ErrHomeRefused
 	}
+	// The accounts that count are the ones of the Kumo that will be on the
+	// Internet, unless the data of this one replaces them.
+	if at := h.plan.Installed; want.Mode == model.HomeDomain && at != nil && !again && at.Mode != model.HomeDomain && h.plan.Factor != "" {
+		return want, false, ErrHomeFactor
+	}
 	if want.Mode == model.HomeDomain && occupied(h.proxy.Proxy, want.Host, h.plan.Port) {
 		return want, false, ErrSiteTaken
 	}
@@ -596,6 +615,11 @@ func (r SSH) InstallHome(ctx context.Context, s model.Server, key []byte, want m
 	} else {
 		maps.Copy(env, files.Settings)
 	}
+	extra, site := "", model.SiteRequest{Host: want.Host, Port: want.Port}
+	if want.Mode == model.HomeDomain && !h.proxy.onHost() {
+		extra = overrideText(h.proxy.network(), []string{"kumo"}, false)
+		site = model.SiteRequest{Host: want.Host, Port: 8080, Container: homeName}
+	}
 	say("→ %s", s.Name)
 	say("  kumo %s, %s, 127.0.0.1:%d", want.Version, h.plan.Arch, want.Port)
 	// It arrives in a folder of its own, so that two at once do not mix.
@@ -604,7 +628,7 @@ func (r SSH) InstallHome(ctx context.Context, s model.Server, key []byte, want m
 	sent := &counter{last: time.Now(), tell: func(n int64) { say("  … %d MB", n>>20) }}
 	prepare := `umask 077; mkdir -p "$HOME/kumo"; find "$HOME/kumo" -maxdepth 1 -name '` + homeIncoming + `*' -mmin +1440 -exec rm -rf -- {} +; mkdir "$HOME/kumo/` + in + `" && `
 	if e = c.pour(ctx, prepare+dir+`tar -xzf - --no-same-owner && chmod -R go+rX next`, func(w io.Writer) error {
-		return packHome(io.MultiWriter(w, sent), files, envText(env))
+		return packHome(io.MultiWriter(w, sent), files, envText(env), extra)
 	}); e == nil && (previous == "" || again) {
 		if e = c.pour(ctx, dir+`cat >data.part && mv data.part data.kumoself`, data); e != nil {
 			e = errors.Join(ErrHomeData, e)
@@ -647,7 +671,7 @@ func (r SSH) InstallHome(ctx context.Context, s model.Server, key []byte, want m
 	}
 	if want.Mode == model.HomeDomain {
 		say("== https://%s", want.Host)
-		if _, e = r.Publish(ctx, s, key, model.SiteRequest{Host: want.Host, Port: want.Port}); e != nil {
+		if _, e = r.Publish(ctx, s, key, site); e != nil {
 			return want, true, e
 		}
 	}

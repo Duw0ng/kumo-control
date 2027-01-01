@@ -1,6 +1,6 @@
 # Roadmap status
 
-State of every stage at v0.2.0-alpha.33, compared with the code. “Done” means it was
+State of every stage at v0.2.0-alpha.34, compared with the code. “Done” means it was
 tried against a real host; see [verification](verification.md) for each check.
 
 ## 0.1 Server & Docker

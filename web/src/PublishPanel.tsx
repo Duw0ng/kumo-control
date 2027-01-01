@@ -136,6 +136,11 @@ export function PublishPanel({
     setError('');
     setResult(null);
     let created = false;
+    const made: Site = {
+      host,
+      target: (target === ':' ? '' : container) + ':' + number,
+      tls: secure,
+    };
     try {
       if (state?.state === 'missing' && place) {
         setBusy(t.pbBusyDns);
@@ -164,9 +169,12 @@ export function PublishPanel({
       setSub('');
       await load();
       setBusy('');
-      void check(host, 8);
+      // The proxy cannot reach it: offer the solution instead of an error 502.
+      if (site.reachable === false && fixable(made)) setJoining(made);
+      else void check(host, 8);
     } catch (e) {
-      setError(formatApiError(e, lang) + (created ? ' ' + t.pbDnsStays : ''));
+      if (e instanceof ApiError && e.code === 'site_closed' && fixable(made)) setJoining(made);
+      else setError(formatApiError(e, lang) + (created ? ' ' + t.pbDnsStays : ''));
     } finally {
       setBusy('');
     }

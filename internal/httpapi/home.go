@@ -55,7 +55,6 @@ var (
 	errHomeBusy       = errors.New("something is still running; wait for it to end")
 	errHomePort       = errors.New("the port of the tunnel is in use in this computer")
 	errHomePermission = errors.New("Kumo needs container control and the terminal in its own server")
-	errHomeFactor     = errors.New("the administrators need the second factor before putting Kumo on the Internet")
 )
 
 // UseHome loads what this Kumo knows about the one in a server. Without it the
@@ -254,6 +253,13 @@ func (a *API) withoutFactor(ctx context.Context) ([]string, error) {
 	return out, e
 }
 
+// replaces: this Kumo was in use since the one of that server stopped, so its
+// data goes there instead of what it had.
+func (a *API) replaces(server string) bool {
+	now := a.homeState()
+	return now != nil && !now.Away && now.Server == server
+}
+
 func (a *API) homePlan(w http.ResponseWriter, r *http.Request) {
 	a.withProjects(w, r, 24*time.Second, func(ctx context.Context, s model.Server, key []byte) (any, error) {
 		p, e := a.remote.PlanHome(ctx, s, key)
@@ -268,8 +274,12 @@ func (a *API) homePlan(w http.ResponseWriter, r *http.Request) {
 		if e != nil {
 			return nil, e
 		}
-		if len(names) > 0 {
-			p.Notes = append(p.Notes, model.MoveNote{Code: "factor", Detail: strings.Join(names, ", ")})
+		missing := strings.Join(names, ", ")
+		if p.Installed != nil && !a.replaces(s.ID) {
+			missing = p.Factor
+		}
+		if missing != "" {
+			p.Notes = append(p.Notes, model.MoveNote{Code: "factor", Detail: missing})
 		}
 		if names, e = a.managersOf(ctx, s.ID); e != nil {
 			return nil, e
@@ -335,9 +345,9 @@ func (a *API) installHome(w http.ResponseWriter, r *http.Request) {
 	if !a.auth.reauthenticate(w, r, b.Password) {
 		return
 	}
-	if b.Mode == model.HomeDomain {
+	if now := a.homeState(); b.Mode == model.HomeDomain && (now == nil || !now.Away) {
 		if names, e := a.withoutFactor(r.Context()); e != nil || len(names) > 0 {
-			failCode(w, 409, "home_factor", errHomeFactor.Error())
+			failCode(w, 409, "home_factor", remote.ErrHomeFactor.Error())
 			return
 		}
 	}
@@ -350,7 +360,6 @@ func (a *API) installHome(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) putHome(ctx context.Context, job string, s model.Server, key []byte, want model.Home, out io.Writer) (string, error) {
-	before := a.homeState()
 	if e := a.startMoving(ctx, job); errors.Is(e, errHomeBusy) {
 		return "home_busy", errHomeBusy
 	} else if e != nil {
@@ -362,7 +371,7 @@ func (a *API) putHome(ctx context.Context, job string, s model.Server, key []byt
 		return backup.SealSelf(a.vault, w, func(w io.Writer) error { return a.home.Data.Export(ctx, w) })
 	}
 	// The data goes the first time, and also when this one was in use since.
-	again := before != nil && !before.Away && before.Server == s.ID
+	again := a.replaces(s.ID)
 	done, started, e := a.remote.InstallHome(ctx, s, key, want, again, a.homeFiles(s), send, out)
 	if !started {
 		return "", e

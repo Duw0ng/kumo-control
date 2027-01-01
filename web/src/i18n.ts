@@ -1409,7 +1409,8 @@ export const copy = {
       'With HTTPS, also from the phone. The sign-in page is visible to everybody, so the second factor is required.',
     hoHost: 'Domain or subdomain',
     hoProxy: 'That server has no proxy that Kumo can use. Install it first in Domains.',
-    hoFactor: 'Turn on the second factor first, in Preferences, for:',
+    hoFactor:
+      'Turn on the second factor first, in the Preferences of the Kumo that will be on the Internet, for:',
     hoFacts: 'It uses Docker, in ~/kumo/kumo-control, and starts with the server',
     hoTrust:
       'Your servers, their keys and your settings travel through SSH. Whoever administers that server will be able to use them.',
@@ -3037,7 +3038,8 @@ export const copy = {
       'Con HTTPS, también desde el teléfono. La página de entrada la ve cualquiera, por eso se exige el segundo factor.',
     hoHost: 'Dominio o subdominio',
     hoProxy: 'Ese servidor no tiene un proxy que Kumo pueda usar. Instálalo primero en Dominios.',
-    hoFactor: 'Activa antes el segundo factor, en Preferencias, para:',
+    hoFactor:
+      'Activa antes el segundo factor, en las Preferencias del Kumo que va a quedar en Internet, para:',
     hoFacts: 'Usa Docker, en ~/kumo/kumo-control, y arranca con el servidor',
     hoTrust:
       'Tus servidores, sus claves y tus ajustes viajan por SSH. Quien administre ese servidor podrá usarlos.',
