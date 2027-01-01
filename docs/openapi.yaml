@@ -1,0 +1,2077 @@
+openapi: 3.1.0
+info:
+  title: Kumo Control API
+  version: 0.2.0-alpha.31
+  description: Single-admin, self-hosted development preview. Same-origin Origin header required on mutations; cookie session required except health, login and idempotent logout.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - session: []
+paths:
+  /health/live:
+    get:
+      security: []
+      summary: Process liveness (independent of database)
+      responses:
+        '200':
+          description: Process is serving requests
+  /health/ready:
+    get:
+      security: []
+      summary: Database readiness
+      responses:
+        '200':
+          description: Database connection responding
+        '503': {$ref: '#/components/responses/Error'}
+  /health:
+    get:
+      security: []
+      summary: Legacy readiness alias
+      responses:
+        '200':
+          description: Database connection responding
+        '503': {$ref: '#/components/responses/Error'}
+  /login:
+    post:
+      security: []
+      summary: Sign in, with per-IP progressive throttling
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              additionalProperties: false
+              properties:
+                username: {type: string, description: empty for the owner}
+                password: {type: string, format: password, writeOnly: true}
+                code: {type: string, description: second factor or recovery code}
+                remember: {type: boolean}
+      responses:
+        '200':
+          description: Session created
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /logout:
+    post:
+      security: []
+      summary: Idempotently revoke session and expire cookie (including expired/missing sessions)
+      responses:
+        '200': {$ref: '#/components/responses/OK'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /session:
+    get:
+      summary: Restore or check authenticated session
+      responses:
+        '200':
+          description: Current role
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '401': {$ref: '#/components/responses/Error'}
+  /servers:
+    get:
+      summary: List enrolled servers (never returns private keys)
+      responses:
+        '200':
+          description: Registered servers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Server'}
+        '401': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Verify pinned ED25519 SSH identity, authenticate, verify Linux, and register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Registration'}
+      responses:
+        '201':
+          description: Registered; no credential returned
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Server'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /servers/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/ServerID'}
+    delete:
+      summary: Remove local registration and key (no remote deletion)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Confirmation'}
+      responses:
+        '200': {$ref: '#/components/responses/OK'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /servers/{id}/control:
+    parameters:
+      - {$ref: '#/components/parameters/ServerID'}
+    patch:
+      summary: Confirm per-server container mutation permission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [control, confirm]
+              additionalProperties: false
+              properties:
+                control: {type: boolean}
+                confirm: {type: boolean, const: true}
+      responses:
+        '200':
+          description: Current permission
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  control: {type: boolean}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /servers/{id}/snapshot:
+    parameters:
+      - {$ref: '#/components/parameters/ServerID'}
+    get:
+      summary: Sample Linux metrics and Docker inventory without mutation
+      responses:
+        '200':
+          description: Sample (Docker may be unavailable; check dockerAvailable)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snapshot'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/containers/{container}/action:
+    parameters:
+      - {$ref: '#/components/parameters/ServerID'}
+      - {$ref: '#/components/parameters/ContainerID'}
+    post:
+      summary: Confirm enqueue of start, stop, restart or unpause of the specific container
+      description: Requires server control permission. Returns an accepted durable job, not completion. Docker stop timeout is not overridden. Follow job status; inspect before retrying any uncertain outcome.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, confirm]
+              additionalProperties: false
+              properties:
+                action: {type: string, enum: [start, stop, restart, pause, unpause]}
+                confirm: {type: boolean, const: true}
+                confirmName:
+                  type: string
+                  description: Exact container name, required to stop or restart a protected container; the worker checks it before dispatch.
+                defaultTimeoutAcknowledged:
+                  type: boolean
+                  default: false
+                  description: Explicitly acknowledge Linux Docker default (typically 10 s) after inspecting an unset StopTimeout; worker rechecks before dispatch.
+      responses:
+        '202':
+          description: Persisted action job and audit intent
+          headers:
+            Location:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Job'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /servers/{id}/containers/{container}/inspect:
+    parameters:
+      - {$ref: '#/components/parameters/ServerID'}
+      - {$ref: '#/components/parameters/ContainerID'}
+    get:
+      summary: Read the container name, state and configured StopTimeout without exposing environment variables
+      responses:
+        '200':
+          description: Limited inspection; null StopTimeout indicates daemon default
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContainerState'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/containers/{container}/logs:
+    parameters:
+      - {$ref: '#/components/parameters/ServerID'}
+      - {$ref: '#/components/parameters/ContainerID'}
+    get:
+      summary: Read bounded container log snapshot (not following)
+      responses:
+        '200':
+          description: Latest up to 200 lines and 1 MiB raw output
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logs]
+                properties:
+                  logs: {type: string}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /servers/{id}/terminal:
+    get:
+      summary: WebSocket terminal (binary frames carry bytes; JSON text frames carry resize, ready, error and closed)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: cols, in: query, schema: {type: integer}}
+        - {name: rows, in: query, schema: {type: integer}}
+        - {name: container, in: query, description: Open a shell inside this container, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
+      responses:
+        '101': {description: Switching protocols}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    patch:
+      summary: Grant or revoke terminal access (granting requires the administrator password)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, confirm]
+              properties:
+                enabled: {type: boolean}
+                confirm: {type: boolean}
+                password: {type: string, format: password}
+      responses:
+        '200': {description: Updated}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/plan:
+    get:
+      summary: Ordered steps an action would send to a Compose project
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+        - {name: action, in: query, required: true, schema: {type: string, enum: [start, stop, restart]}}
+      responses:
+        '200': {description: Steps in order and containers left out}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/action:
+    post:
+      summary: Run an action on chosen containers of a project, in dependency order
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, confirm, containers]
+              properties:
+                action: {type: string, enum: [start, stop, restart]}
+                confirm: {type: boolean}
+                containers: {type: array, items: {type: string}, description: Container IDs from the plan; order is ignored}
+                defaultTimeoutAcknowledged: {type: boolean, default: false}
+                confirmName: {type: string, description: Project name, required if a chosen container is protected}
+      responses:
+        '202': {description: One pending job per step, sharing a batch ID}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /batches/{batch}/cancel:
+    post:
+      summary: Cancel the steps that were not sent yet
+      parameters:
+        - {name: batch, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [confirm], properties: {confirm: {type: boolean}}}
+      responses:
+        '200': {description: Cancelled}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/inventory:
+    get:
+      summary: Images, volumes and networks with the containers that use them
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Inventory}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/volume-sizes/stream:
+    get:
+      summary: WebSocket that measures local volumes and sends one text frame of type sizes
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '101': {description: Switching protocols}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /servers/{id}/imports:
+    get:
+      summary: Names of the project folders in ~/kumo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Create a project from Compose text, or clone a public repository as a job
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}, compose: {type: string}, env: {type: string}, url: {type: string}, branch: {type: string}, confirm: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/imports/{name}:
+    get:
+      summary: What an imported folder contains and the files Kumo proposes
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /servers/{id}/imports/archive:
+    put:
+      summary: Create a project from a zip, tar or tar.gz
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: name, in: query, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+  /users:
+    get:
+      summary: Accounts and their permissions
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Create an account; answers once with its temporary password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}, admin: {type: boolean}, disabled: {type: boolean}, grants: {type: object, additionalProperties: {type: string, enum: [view, operate, manage]}}, password: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /users/{user}:
+    put:
+      summary: Replace role, state and permissions
+      parameters:
+        - {name: user, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}, admin: {type: boolean}, disabled: {type: boolean}, grants: {type: object, additionalProperties: {type: string, enum: [view, operate, manage]}}, password: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: Delete an account
+      parameters:
+        - {name: user, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {password: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /users/{user}/reset:
+    post:
+      summary: New temporary password, or turn off the second factor
+      parameters:
+        - {name: user, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {what: {type: string, enum: [password, totp]}, password: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /account/password:
+    post:
+      summary: Change the own password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {password: {type: string}, new: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /account/totp:
+    post:
+      summary: Propose a second-factor secret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {password: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: Turn off the second factor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {password: {type: string}, code: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /account/totp/confirm:
+    post:
+      summary: Turn it on; answers once with the recovery codes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {code: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /account/sessions:
+    get:
+      summary: Open sessions of the own account
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /account/sessions/{session}:
+    delete:
+      summary: End one session
+      parameters:
+        - {name: session, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/git:
+    get:
+      summary: What the repository of a project has, and its updates
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/git/auto:
+    put:
+      summary: Turn automatic updates on or off
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {enabled: {type: boolean}, confirmName: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/git-key:
+    post:
+      summary: Public half of the deploy key of a project
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/resources:
+    post:
+      summary: Create, remove or connect one Docker resource
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {kind: {type: string, enum: [image, volume, network, container]}, action: {type: string, enum: [create, remove, connect, disconnect]}, id: {type: string}, name: {type: string}, container: {type: string}, internal: {type: boolean}, confirm: {type: boolean}, confirmName: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/versions:
+    get:
+      summary: Earlier Compose files kept on the server
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/versions/{version}:
+    get:
+      summary: Compare one version with the present files
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Put the files of a version back; containers do not change
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/proxy:
+    get:
+      summary: Program on ports 80 and 443 and what is published
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Create Kumo's own proxy project, without running it
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/sites:
+    post:
+      summary: Publish a port with a name
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/sites/join:
+    post:
+      summary: Write the override that puts a project in the proxy's network; applies nothing
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/sites/{host}:
+    delete:
+      summary: Stop publishing a name
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: host, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /site-check:
+    get:
+      summary: Visit a name through public DNS
+      parameters:
+        - {name: host, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /dns:
+    get:
+      summary: Connected DNS accounts, without tokens
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Connect an account; needs the password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /dns/{account}:
+    delete:
+      summary: Forget an account
+      parameters:
+        - {name: account, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /dns/{account}/zones:
+    get:
+      summary: Domains of the account
+      parameters:
+        - {name: account, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /dns/{account}/zones/{zone}/export:
+    get:
+      summary: Zone as a standard text file
+      parameters:
+        - {name: account, in: path, required: true, schema: {type: string}}
+        - {name: zone, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /dns/{account}/zones/{zone}/records:
+    get:
+      summary: Records of a domain
+      parameters:
+        - {name: account, in: path, required: true, schema: {type: string}}
+        - {name: zone, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Create a record
+      parameters:
+        - {name: account, in: path, required: true, schema: {type: string}}
+        - {name: zone, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /dns/{account}/zones/{zone}/records/{record}:
+    put:
+      summary: Change a record if it is still the reviewed one
+      parameters:
+        - {name: account, in: path, required: true, schema: {type: string}}
+        - {name: zone, in: path, required: true, schema: {type: string}}
+        - {name: record, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: Delete a record if it is still the reviewed one
+      parameters:
+        - {name: account, in: path, required: true, schema: {type: string}}
+        - {name: zone, in: path, required: true, schema: {type: string}}
+        - {name: record, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/containers/{container}/folders:
+    get:
+      summary: Folders a container keeps on disk, with sizes
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: container, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /backups/cancel:
+    post:
+      summary: Stop the current copy or restore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /backups/{backup}/restore:
+    post:
+      summary: Put a copy of folders back; needs the password
+      parameters:
+        - {name: backup, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '202': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /market:
+    get:
+      summary: Stored public prices, exchange rates and domain extensions
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+  /market/refresh:
+    post:
+      summary: Download the public lists again
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {}}
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+  /market/domains:
+    get:
+      summary: Ask the official registries whether a name is taken
+      parameters:
+        - {name: name, in: query, required: true, schema: {type: string}}
+        - {name: tlds, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /market/plans:
+    get:
+      summary: The administrator's cost plans and own companies
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+    put:
+      summary: Replace them
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/compose:
+    get:
+      summary: Simulate applying the project's Compose files; changes nothing
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Apply the reviewed plan, or download the images
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {action: {type: string, enum: [apply, pull, rebuild, update, release, down]}, branch: {type: string}, commit: {type: string}, file: {type: string}, confirm: {type: boolean}, revision: {type: string}, confirmName: {type: string}, defaultTimeoutAcknowledged: {type: boolean}}}
+      responses:
+        '202': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /jobs/{job}/output:
+    get:
+      summary: Output of a recent Compose action, kept only in memory
+      parameters:
+        - {name: job, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /servers/{id}/system:
+    get:
+      summary: Services, listening ports, processes and pending updates; null means unknown
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/services/{service}:
+    get:
+      summary: State of a service and the end of its log
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: service, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Start, stop, restart, or change whether it starts with the server
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: service, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {action: {type: string, enum: [start, stop, restart, enable, disable]}, confirm: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/variables:
+    put:
+      summary: Write values and active profiles in the .env of a Compose project
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {file: {type: string}, values: {type: object, additionalProperties: {type: string}}, profiles: {type: array, nullable: true, items: {type: string}}, confirm: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/containers/{container}/database:
+    post:
+      summary: Create a database with its user or, without a database, change a password
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: container, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The password, only this time}
+        '400': {$ref: '#/components/responses/Error'}
+    get:
+      summary: Version, connections, databases, sizes and users of a database server
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: container, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /hooks/{hook}:
+    post:
+      summary: Signed message of a repository; needs no session
+      parameters:
+        - {name: hook, in: path, required: true, schema: {type: string}}
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '202': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/git/hook:
+    put:
+      summary: Create a webhook, shown once, or remove it
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {enabled: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/copy:
+    post:
+      summary: Make a test copy of a project from Git
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}, branch: {type: string}, confirm: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /backups/{backup}/test:
+    parameters:
+      - {name: backup, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Restore a copy in a throwaway database to see if it works
+      responses:
+        '202': { description: Started }
+  /backups/tests:
+    put:
+      summary: Turn the weekly tests on or off
+      responses:
+        '200': { description: Saved }
+  /notifications/telegram/chats:
+    post:
+      summary: Conversations of a bot, to choose where to write
+      responses:
+        '200': { description: List }
+  /notifications/telegram:
+    put:
+      summary: Connect a Telegram bot, or remove it with an empty token
+      responses:
+        '200': { description: Name of the conversation }
+  /update:
+    get:
+      summary: Version, the newer one if there is any, and how the last update went
+      responses:
+        '200': { description: State }
+    put:
+      summary: Look for versions, or not
+      responses:
+        '200': { description: State }
+  /update/check:
+    post:
+      summary: Look for a version now
+      responses:
+        '200': { description: State }
+  /update/apply:
+    post:
+      summary: Install the version that was found
+      responses:
+        '202': { description: Started; Kumo restarts }
+  /home:
+    get:
+      summary: The Kumo that lives in a server, as this one knows it
+      responses:
+        '200': { description: State }
+  /home/open:
+    post:
+      summary: Address of that Kumo, opening the tunnel when it has no domain
+      responses:
+        '200': { description: Address }
+  /home/return:
+    post:
+      summary: Stop that Kumo and work here again, with its data
+      responses:
+        '200': { description: Done; every session ends }
+  /servers/{id}/home:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Whether Kumo can live in this server, or which one is there
+      responses:
+        '200': { description: Plan }
+    post:
+      summary: Install, update or change how it opens; needs the password
+      responses:
+        '202': { description: Job }
+  /servers/{id}/firewall/enable:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Turn ufw on with SSH and the given ports open
+      responses:
+        '200': { description: Rules, after entering again }
+        '502': { description: Kumo could not enter again; the server turns it off }
+  /servers/{id}/users:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Linux accounts of people and their SSH keys
+      responses:
+        '200': { description: List }
+    post:
+      summary: Create, delete, lock, unlock, or add and remove a key
+      responses:
+        '200': { description: List after the change }
+  /servers/{id}/certificates:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Certificate that the server shows for each of its sites
+      responses:
+        '200': { description: List }
+  /servers/{id}/tasks:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Scheduled tasks of the server
+      responses:
+        '200': { description: Tasks made by Kumo, the others, and the time zone }
+    post:
+      summary: Save, pause, resume, run or delete a task
+      responses:
+        '200': { description: Tasks after the change }
+  /servers/{id}/tasks/{task}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: task, in: path, required: true, schema: {type: string}}
+    get:
+      summary: End of what the last run printed
+      responses:
+        '200': { description: Text }
+  /servers/{id}/projects/{project}/move:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: project, in: path, required: true, schema: {type: string}}
+    get:
+      summary: What moving the project to the server of the parameter "to" would do
+      responses:
+        '200': { description: Plan, with problems that prevent it }
+    post:
+      summary: Move or copy the project to another server
+      responses:
+        '202': { description: Job }
+  /servers/{id}/cloud:
+    parameters:
+      - $ref: '#/components/parameters/ServerID'
+    get:
+      summary: Ports that the connected provider lets in for this server
+      responses:
+        '200': { description: Provider and rules; the provider is empty when none is connected }
+    post:
+      summary: Open a port in the provider, or close one opened by Kumo
+      responses:
+        '200': { description: Rules after the change }
+  /cloud/oracle:
+    put:
+      summary: Connect an Oracle Cloud account, or forget it with an empty config
+      responses:
+        '200': { description: Connected or forgotten }
+  /servers/{id}/firewall:
+    get:
+      summary: Rules for what comes in
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Open a port, or close one by the text of its rule
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {open: {type: object, properties: {port: {type: string}, proto: {type: string, enum: [tcp, udp]}, from: {type: string}}}, close: {type: string}, v6: {type: boolean}, confirm: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/backup:
+    patch:
+      summary: Allow or forbid database copies; allowing needs the password
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {enabled: {type: boolean}, confirm: {type: boolean}, password: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /servers/{id}/backups:
+    post:
+      summary: Start a copy of the database in a container
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {container: {type: string}, confirm: {type: boolean}}}
+      responses:
+        '202': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/backup-plan:
+    put:
+      summary: Copy a container daily and keep the newest copies; 0 removes the plan
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {container: {type: string}, keep: {type: integer, minimum: 0, maximum: 90}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /backups:
+    get:
+      summary: Copies and plans of every server
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+  /backups/destination:
+    put:
+      summary: Test and save the second destination; an empty kind stops using it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {kind: {type: string, enum: ['', folder, s3]}, folder: {type: string}, endpoint: {type: string}, region: {type: string}, bucket: {type: string}, prefix: {type: string}, accessKey: {type: string}, secretKey: {type: string}, password: {type: string}, confirm: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /backups/{backup}:
+    delete:
+      summary: Delete a copy and its file
+      parameters:
+        - {name: backup, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {confirm: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /backups/{backup}/download:
+    get:
+      summary: Decrypted copy, as gzip-compressed SQL
+      parameters:
+        - {name: backup, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /config/export:
+    post:
+      summary: Servers with keys, protections and web checks, encrypted with a passphrase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {password: {type: string}, passphrase: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /config/import:
+    post:
+      summary: Add what is missing from an exported file; permissions start off
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {password: {type: string}, passphrase: {type: string}, file: {type: string, format: byte}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /servers/{id}/monitor:
+    patch:
+      summary: Turn background monitoring on or off
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {enabled: {type: boolean}, confirm: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /servers/{id}/history:
+    get:
+      summary: Aggregated samples of the server or one container
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: range, in: query, required: true, schema: {type: string, enum: [1h, 24h, 7d]}}
+        - {name: container, in: query, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /alerts:
+    get:
+      summary: Open alerts, then the most recent solved ones
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+  /checks:
+    get:
+      summary: Web checks with their last result
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Add a web check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {url: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /checks/{check}:
+    delete:
+      summary: Remove a web check
+      parameters:
+        - {name: check, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {}}
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /notifications:
+    get:
+      summary: Whether a Discord webhook is configured; never its address
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+    put:
+      summary: Save the Discord webhook, or remove it with an empty value
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {discord: {type: string}, lang: {type: string, enum: [en, es]}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /notifications/silence:
+    put:
+      summary: Hold the messages for some hours; 0 ends it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {hours: {type: integer}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /assets:
+    get:
+      summary: Domains, servers and services with their costs and dates
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Add one
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {kind: {type: string, enum: [domain, server, other]}, name: {type: string}, provider: {type: string}, cost: {type: number}, currency: {type: string}, months: {type: integer}, renewsOn: {type: string}, auto: {type: boolean}, notice: {type: integer}, serverId: {type: string}, url: {type: string}, note: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /assets/hints:
+    get:
+      summary: Domains and servers Kumo knows that are not in the list
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /assets/{asset}:
+    put:
+      summary: Replace its data
+      parameters:
+        - {name: asset, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {kind: {type: string, enum: [domain, server, other]}, name: {type: string}, provider: {type: string}, cost: {type: number}, currency: {type: string}, months: {type: integer}, renewsOn: {type: string}, auto: {type: boolean}, notice: {type: integer}, serverId: {type: string}, url: {type: string}, note: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: Remove it from the list
+      parameters:
+        - {name: asset, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /assets/{asset}/renew:
+    post:
+      summary: Move the date one period forward
+      parameters:
+        - {name: asset, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /assets/{asset}/check:
+    post:
+      summary: Ask the public registry of the domain for its date
+      parameters:
+        - {name: asset, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /notifications/test:
+    post:
+      summary: Send a test message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {}}
+      responses:
+        '200': {description: OK}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/files:
+    get:
+      summary: List a folder; without a path, the home of the SSH user
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: path, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /servers/{id}/files/text:
+    get:
+      summary: Read a text file up to 1 MiB with its revision
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: path, in: query, required: true, schema: {type: string}}
+        - {name: sensitive, in: query, schema: {type: string, enum: ['1']}, description: Confirms opening a file that may hold secrets}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+    put:
+      summary: Save a text file if its revision still matches; an empty revision creates it
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {path: {type: string}, text: {type: string}, revision: {type: string}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/files/change:
+    post:
+      summary: Create a folder, rename or delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {action: {type: string, enum: [mkdir, rename, delete]}, path: {type: string}, to: {type: string}, confirm: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /servers/{id}/files/download:
+    get:
+      summary: Download a file
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: path, in: query, required: true, schema: {type: string}}
+        - {name: sensitive, in: query, schema: {type: string, enum: ['1']}, description: Confirms opening a file that may hold secrets}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /servers/{id}/files/upload:
+    post:
+      summary: Upload a file; the body is its content
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: path, in: query, required: true, schema: {type: string}}
+        - {name: replace, in: query, schema: {type: string, enum: ['1']}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /servers/{id}/usage/stream:
+    get:
+      summary: WebSocket with live usage of running containers (JSON text frames of type usage, error or closed)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '101': {description: Switching protocols}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /servers/{id}/containers/{container}/logs/stream:
+    get:
+      summary: WebSocket with live logs (binary frames carry text; JSON text frames of type waiting, resumed, error or closed)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: container, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
+      responses:
+        '101': {description: Switching protocols}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /servers/{id}/containers/{container}/protection:
+    patch:
+      summary: Protect or unprotect a container (unprotecting requires its exact name)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: container, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protected, confirm]
+              properties:
+                protected: {type: boolean}
+                confirm: {type: boolean}
+                confirmName: {type: string}
+      responses:
+        '200': {description: Updated}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/containers/{container}/details:
+    get:
+      summary: Read-only container configuration (no environment, commands or arbitrary labels)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: container, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
+      responses:
+        '200':
+          description: Allowlisted configuration
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContainerDetails'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /audit:
+    get:
+      summary: Up to 100 audit events, newest first
+      parameters:
+        - name: before
+          in: query
+          required: false
+          description: Return events older than this event id
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Audit'}
+        '401': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /jobs:
+    get:
+      summary: List up to 100 recent container actions (active jobs first)
+      responses:
+        '200':
+          description: Job records
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Job'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /jobs/{job}:
+    get:
+      summary: Get a durable action job and its observed outcome
+      parameters:
+        - name: job
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Current job
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Job'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: kumo_session
+  parameters:
+    ServerID:
+      name: id
+      in: path
+      required: true
+      schema: {type: string}
+    ContainerID:
+      name: container
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-f0-9]{64}$'}
+  responses:
+    Error:
+      description: Request failed; review error and current remote state
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, error]
+            properties:
+              code: {type: string, description: Stable localization/error identifier}
+              error: {type: string, description: Safe diagnostic message}
+    OK:
+      description: Operation completed
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok]
+            properties:
+              ok: {type: boolean, const: true}
+  schemas:
+    Session:
+      type: object
+      required: [role]
+      properties:
+        role: {type: string, const: admin}
+    Confirmation:
+      type: object
+      required: [confirm]
+      additionalProperties: false
+      properties:
+        confirm: {type: boolean, const: true}
+    Registration:
+      type: object
+      additionalProperties: false
+      required: [name, host, port, username, fingerprint, privateKey]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        host: {type: string}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        username: {type: string}
+        fingerprint: {type: string, pattern: '^SHA256:[A-Za-z0-9+/]{43}$'}
+        privateKey: {type: string, writeOnly: true, maxLength: 32768, description: Dedicated valid unencrypted SSH private key}
+        control: {type: boolean, default: false}
+    Server:
+      type: object
+      required: [id, name, host, port, username, fingerprint, control, createdAt]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        host: {type: string}
+        port: {type: integer}
+        username: {type: string}
+        fingerprint: {type: string}
+        control: {type: boolean}
+        createdAt: {type: string, format: date-time}
+    Usage:
+      type: object
+      required: [used, total]
+      properties:
+        used: {type: integer, minimum: 0, description: Bytes}
+        total: {type: integer, minimum: 0, description: Bytes}
+    Metrics:
+      type: object
+      required: [hostname, os, cpu, cores, memory, disk, uptime, sampledAt]
+      properties:
+        hostname: {type: string}
+        os: {type: string}
+        cpu: {type: [number, 'null'], minimum: 0, maximum: 100}
+        cores: {type: integer, minimum: 0}
+        memory:
+          anyOf:
+            - {$ref: '#/components/schemas/Usage'}
+            - {type: 'null'}
+        disk:
+          anyOf:
+            - {$ref: '#/components/schemas/Usage'}
+            - {type: 'null'}
+        uptime: {type: [number, 'null'], minimum: 0, description: Seconds}
+        sampledAt: {type: string, format: date-time}
+    Container:
+      type: object
+      required: [id, name, image, state, status, ports]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        image: {type: string}
+        state: {type: string}
+        status: {type: string}
+        ports: {type: array, items: {type: string}, description: Legacy aggregated display strings}
+        portBindings: {type: array, items: {$ref: '#/components/schemas/PortRange'}}
+        kind: {type: string, enum: [database, game, proxy], description: Guessed from the image name}
+        protected: {type: boolean, description: Stop and restart need confirmName}
+    Snapshot:
+      type: object
+      required: [metrics, dockerAvailable, containers]
+      properties:
+        metrics: {$ref: '#/components/schemas/Metrics'}
+        dockerAvailable: {type: boolean}
+        dockerVersion: {type: string}
+        dockerError: {type: string}
+        dockerErrorCode: {type: string}
+        containers:
+          type: array
+          items: {$ref: '#/components/schemas/Container'}
+    Audit:
+      type: object
+      required: [id, at, actor, action, serverId, target, result]
+      properties:
+        id: {type: integer}
+        at: {type: string, format: date-time}
+        actor: {type: string}
+        sourceIp: {type: string, description: Source IP for authentication events if available}
+        action: {type: string}
+        serverId: {type: string}
+        target: {type: string}
+        result: {type: string, enum: [requested, ok, failed, denied, unknown]}
+    Job:
+      type: object
+      required: [id, serverId, containerId, action, status, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        serverId: {type: string}
+        containerId: {type: string}
+        containerName: {type: string, description: Name observed by worker; historical records can lack it}
+        defaultTimeoutAcknowledged: {type: boolean}
+        errorCode: {type: string}
+        errorMessage: {type: string, description: Bounded diagnostic from Docker or standardized remote error}
+        action: {type: string, enum: [start, stop, restart, pause, unpause]}
+        status: {type: string, enum: [pending, queued, running, verifying, succeeded, failed, unknown]}
+        detail:
+          type: string
+          description: Stable job detail code; unknown requires manual inspection before retry
+        observedState: {type: string, description: Docker state observed by preflight/reconciliation if available}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PortRange:
+      type: object
+      required: [protocol, privateStart, privateEnd, publicStart, publicEnd, addresses, allInterfaces]
+      properties:
+        protocol: {type: string}
+        privateStart: {type: integer}
+        privateEnd: {type: integer}
+        publicStart: {type: integer, description: Zero when not published}
+        publicEnd: {type: integer}
+        addresses: {type: array, items: {type: string}}
+        allInterfaces: {type: boolean, description: Wildcard bind; does not prove Internet reachability}
+    ContainerDetails:
+      type: object
+      properties:
+        name: {type: string}
+        image: {type: string}
+        createdAt: {type: string}
+        kind: {type: string, enum: [database, game, proxy], description: Guessed from the image name}
+        protected: {type: boolean, description: Stop and restart need confirmName}
+        status: {type: string}
+        health: {type: string}
+        restartPolicy: {type: string}
+        stopTimeout: {type: [integer, 'null'], description: Null means daemon default}
+        privileged: {type: boolean}
+        dockerSocket: {type: boolean}
+        mounts:
+          type: array
+          items:
+            type: object
+            properties:
+              type: {type: string}
+              name: {type: string}
+              source: {type: string}
+              destination: {type: string}
+              readOnly: {type: boolean}
+              anonymous: {type: boolean}
+        networks:
+          type: array
+          items:
+            type: object
+            properties: {name: {type: string}, ip: {type: string}}
+        project: {type: string}
+        service: {type: string}
+        composeFiles: {type: array, items: {type: string}}
+        composeDirectory: {type: string}
+    ContainerState:
+      type: object
+      properties:
+        name: {type: string}
+        image: {type: string}
+        kind: {type: string, enum: [database, game, proxy], description: Guessed from the image name}
+        protected: {type: boolean, description: Stop and restart need confirmName}
+        stopTimeout: {type: [integer, 'null'], description: Null means daemon default; minus one means indefinite}
+        status: {type: string}
+        running: {type: boolean}
+        paused: {type: boolean}
+        restarting: {type: boolean}
+        startedAt: {type: string}
+        exitCode: {type: integer, description: 137 usually means the process was killed}
+        oomKilled: {type: boolean}

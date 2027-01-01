@@ -1,0 +1,189 @@
+import { useState, type FormEvent } from 'react';
+import { api } from './api';
+import { formatApiError } from './api-errors';
+import { apps, render, REVIEWED, validParam, type App } from './catalog-apps';
+import { copy, type Language } from './i18n';
+
+// Chooses an application and leaves its project ready to review and run.
+export function CatalogPanel({
+  server,
+  taken,
+  lang,
+  onReady,
+}: {
+  server: string;
+  taken: string[]; // names of projects that exist
+  lang: Language;
+  onReady: (project: string) => void;
+}) {
+  const t = copy[lang];
+  const i = lang === 'es' ? 1 : 0;
+  const [app, setApp] = useState<App | null>(null);
+  const [name, setName] = useState('');
+  const [port, setPort] = useState('');
+  const [open, setOpen] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<{ app: App; name: string } | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const choose = (a: App) => {
+    let free = a.id;
+    for (let n = 2; taken.includes(free); n++) free = a.id + '-' + n;
+    setApp(a);
+    setName(free);
+    setPort(String(a.port?.value || ''));
+    setOpen(!!a.port?.open);
+    setAccepted(false);
+    setValues(Object.fromEntries((a.params || []).map((p) => [p.id, p.value])));
+    setError('');
+    setDone(null);
+  };
+  if (done)
+    return (
+      <div className="account-form">
+        <h3>
+          ✓ {done.app.name} · {done.name}
+        </h3>
+        <p>{t.caReady}</p>
+        <p className="warning-box">⚠ {done.app.first[i]}</p>
+        <div className="action-row">
+          <button className="secondary" onClick={() => setDone(null)}>
+            {t.caBack}
+          </button>
+          <button className="primary" onClick={() => onReady(done.name)}>
+            {t.imReview}
+          </button>
+        </div>
+      </div>
+    );
+  if (!app)
+    return (
+      <>
+        <p className="muted tiny">
+          {t.caHelp} {REVIEWED}.
+        </p>
+        <div className="app-grid">
+          {apps.map((a) => (
+            <button key={a.id} type="button" className="app-card" onClick={() => choose(a)}>
+              <strong>{a.name}</strong>
+              <span>{a.about[i]}</span>
+              <small className="muted">
+                {t.caMemory} {a.memory >= 1024 ? a.memory / 1024 + ' GB' : a.memory + ' MB'} ·{' '}
+                {a.license}
+              </small>
+            </button>
+          ))}
+        </div>
+      </>
+    );
+  const number = Number(port);
+  const valid =
+    /^\d+$/.test(port) &&
+    number > 0 &&
+    number < 65536 &&
+    (app.params || []).every((p) => validParam(p, values[p.id])) &&
+    (!app.accept || accepted) &&
+    !taken.includes(name);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const { compose, env } = render(app, number, open, values);
+      await api.importCompose(server, name, compose, env);
+      setDone({ app, name });
+      setApp(null);
+    } catch (e) {
+      setError(formatApiError(e, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="account-form" onSubmit={submit}>
+      <h3>{app.name}</h3>
+      <p>{app.about[i]}</p>
+      <div className="form-grid">
+        <label>
+          {t.imName}
+          <input
+            required
+            pattern="[a-z0-9][a-z0-9_\-]{0,62}"
+            title={t.imNameHelp}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          {taken.includes(name) && <small className="muted">{t.imTaken}</small>}
+        </label>
+        <label>
+          {t.imOutside}
+          <input
+            required
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={port}
+            onChange={(e) => setPort(e.target.value)}
+          />
+        </label>
+        {(app.params || []).map((p) => (
+          <label key={p.id}>
+            {p.label[i]}
+            {p.options ? (
+              <select
+                value={values[p.id]}
+                onChange={(e) => setValues({ ...values, [p.id]: e.target.value })}
+              >
+                {p.options.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                required={!p.optional}
+                pattern={p.pattern}
+                spellCheck={false}
+                value={values[p.id]}
+                onChange={(e) => setValues({ ...values, [p.id]: e.target.value })}
+              />
+            )}
+          </label>
+        ))}
+      </div>
+      <label className="checkbox-row">
+        <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
+        <span>{t.imOpen}</span>
+      </label>
+      {app.accept && (
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={accepted}
+            onChange={(e) => setAccepted(e.target.checked)}
+          />
+          <span>
+            {app.accept.text[i]} (
+            <a href={app.accept.url} target="_blank" rel="noreferrer">
+              {new URL(app.accept.url).hostname}
+            </a>
+            )
+          </span>
+        </label>
+      )}
+      {app.secrets && <p className="muted tiny">{t.caSecrets}</p>}
+      {error && (
+        <div className="alert" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="action-row">
+        <button type="button" className="secondary" disabled={busy} onClick={() => setApp(null)}>
+          {t.caBack}
+        </button>
+        <button className="primary" disabled={busy || !valid}>
+          {busy ? t.loading : t.caPrepare}
+        </button>
+      </div>
+    </form>
+  );
+}

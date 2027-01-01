@@ -1,0 +1,9 @@
+Kumo Control
+Copyright 2026 Duw0ng
+
+Third-party components distributed with builds:
+- github.com/jackc/pgx (MIT), golang.org/x/crypto (BSD-3-Clause),
+  github.com/coder/websocket (ISC, Copyright (c) 2025 Coder),
+  github.com/pkg/sftp (BSD-2-Clause, Copyright (c) 2013 Dave Cheney),
+  github.com/kr/fs (BSD-3-Clause, Copyright (c) 2012 The Go Authors)
+- React (MIT), @xterm/xterm and @xterm/addon-fit (MIT, The xterm.js authors)

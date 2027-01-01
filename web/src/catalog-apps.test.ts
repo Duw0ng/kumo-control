@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { apps, render, secret, validParam } from './catalog-apps.ts';
+
+test('every application is complete and safe by default', () => {
+  assert.equal(new Set(apps.map((a) => a.id)).size, apps.length);
+  for (const app of apps) {
+    assert.match(app.id, /^[a-z0-9][a-z0-9_-]{0,62}$/);
+    const values = Object.fromEntries((app.params || []).map((p) => [p.id, p.value]));
+    for (const p of app.params || []) assert.ok(validParam(p, p.value), app.id + ' ' + p.id);
+    const { compose, env } = render(app, app.port!.value, false, values);
+    assert.ok(compose.includes(`"127.0.0.1:${app.port!.value}:${app.port!.inside}"`), app.id);
+    assert.ok(!/privileged|docker\.sock|network_mode|cap_add/.test(compose), app.id);
+    assert.ok(!compose.includes('{port}'), app.id);
+    // Every variable has a value or a default, and no password is written in the file.
+    for (const [, name, fallback] of compose.matchAll(/\$\{(\w+)(:-[^}]*)?\}/g))
+      assert.ok(fallback !== undefined || env.includes(name + '='), app.id + ' ' + name);
+    for (const s of app.secrets || [])
+      assert.match(env, new RegExp('^' + s + '=[A-Za-z0-9]{32}$', 'm'));
+    for (const t of [app.about, app.first]) assert.ok(t[0] && t[1] && t[0] !== t[1], app.id);
+  }
+});
+test('parameters cannot add lines or other settings', () => {
+  for (const app of apps)
+    for (const p of app.params || [])
+      for (const bad of ['a\nB=1', '$(id)', '"x"', 'a b;c']) assert.ok(!validParam(p, bad), p.id);
+});
+test('generated passwords do not repeat', () => {
+  const made = Array.from({ length: 200 }, () => secret());
+  assert.equal(new Set(made).size, 200);
+});

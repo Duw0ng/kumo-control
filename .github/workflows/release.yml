@@ -1,0 +1,62 @@
+# A tag like v0.3.0 builds that version and leaves a draft. Nobody sees it until
+# the maintainer compares the fingerprint, signs and publishes (docs/releases.md).
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions: {}
+jobs:
+  # Runs the code of the project and of its dependencies: it can only read.
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.files.outputs.version }}
+      fingerprint: ${{ steps.files.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0"
+          package-manager-cache: false
+      - run: go vet ./... && go test ./...
+      - run: cd web && npm ci --no-audit --no-fund && npm test
+      - id: files
+        run: |
+          bash scripts/release.sh "$RUNNER_TEMP/release" | tee -a "$GITHUB_OUTPUT"
+          grep -qx "version=${GITHUB_REF_NAME#v}" "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+  # Can write in the repository, so it runs nothing from it.
+  draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - run: |
+          echo "$FINGERPRINT  release/manifest.json" | sha256sum --check
+          test "$(jq -r .commit release/manifest.json)" = "$GITHUB_SHA"
+          # Exactly the files of the manifest, no more and no less.
+          jq -r '.files[] | "\(.sha256)  release/\(.name)"' release/manifest.json | sha256sum --check --strict
+          diff <(jq -r '.files[].name' release/manifest.json | sort) <(ls -A release | grep -vx manifest.json | sort)
+          printf 'See CHANGELOG.md.\n\nFingerprint / Huella:\n```\n%s\n```\n' "$FINGERPRINT" >notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft --prerelease --verify-tag --title "Kumo Control $VERSION" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          FINGERPRINT: ${{ needs.build.outputs.fingerprint }}
