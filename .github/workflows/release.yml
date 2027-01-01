@@ -1,13 +1,14 @@
-# A tag like v0.3.0 builds that version and leaves a draft. Nobody sees it until
-# the maintainer compares the fingerprint, signs and publishes (docs/releases.md).
+# Started by hand in Actions, builds the version of main and leaves a draft. Nobody
+# sees it until the maintainer compares the fingerprint, signs and publishes; only
+# then GitHub makes the tag (docs/releases.md).
 name: Release
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 permissions: {}
 jobs:
   # Runs the code of the project and of its dependencies: it can only read.
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -31,7 +32,6 @@ jobs:
       - id: files
         run: |
           bash scripts/release.sh "$RUNNER_TEMP/release" | tee -a "$GITHUB_OUTPUT"
-          grep -qx "version=${GITHUB_REF_NAME#v}" "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -55,7 +55,9 @@ jobs:
           jq -r '.files[] | "\(.sha256)  release/\(.name)"' release/manifest.json | sha256sum --check --strict
           diff <(jq -r '.files[].name' release/manifest.json | sort) <(ls -A release | grep -vx manifest.json | sort)
           printf 'See CHANGELOG.md.\n\nFingerprint / Huella:\n```\n%s\n```\n' "$FINGERPRINT" >notes.md
-          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft --prerelease --verify-tag --title "Kumo Control $VERSION" --notes-file notes.md
+          # A version that already exists is never replaced.
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "v$VERSION exists: change the version, or delete its draft"; exit 1; fi
+          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "Kumo Control $VERSION" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}

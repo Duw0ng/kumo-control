@@ -237,13 +237,7 @@ export interface Inventory {
   }[];
 }
 export type JobStatus =
-  | 'pending'
-  | 'queued'
-  | 'running'
-  | 'verifying'
-  | 'succeeded'
-  | 'failed'
-  | 'unknown';
+  'pending' | 'queued' | 'running' | 'verifying' | 'succeeded' | 'failed' | 'unknown';
 export interface Job {
   id: string;
   serverId: string;

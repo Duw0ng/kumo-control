@@ -8,10 +8,10 @@ instalar agentes, migrar aplicaciones ni abrir un puerto TCP de Docker.
 [English](README.md) · [Arquitectura](docs/architecture.md) ·
 [Seguridad](docs/security.md) · [API](docs/openapi.yaml)
 
-> **v0.2.0-alpha.31: vista previa de desarrollo, no certificada para producción.**
+> **v0.2.0-alpha.32: vista previa de desarrollo, no certificada para producción.**
 > Las pruebas automáticas cubren el servidor, PostgreSQL y la lógica del navegador. La
-> cobertura con servidores reales es parcial, y el mantenedor todavía no ejecutó la
-> instalación con Docker Compose. Consulta [las verificaciones](docs/verification.md).
+> instalación con Docker Compose se prueba en GitHub con cada cambio. La cobertura con
+> servidores reales es parcial. Consulta [las verificaciones](docs/verification.md).
 
 ## Qué incluye
 

@@ -1,12 +1,11 @@
 # Roadmap status
 
-State of every stage at v0.2.0-alpha.31, compared with the code. “Done” means it was
+State of every stage at v0.2.0-alpha.32, compared with the code. “Done” means it was
 tried against a real host; see [verification](verification.md) for each check.
 
 ## 0.1 Server & Docker
 - **Done:** registration with a pinned identity, durable jobs, protections, live metrics and logs, audit.
-- **Tried with a substitute:** installation with `docker compose`, using images built in the lab; the steps of the CI, in a clean copy.
-- **Not run yet:** the real `Dockerfile` with its published base images, and the CI workflow on GitHub.
+- **Done:** installation with `docker compose`, tested on GitHub with the published base images.
 
 ## 0.2 Applications
 - **Done:** details of containers, images, volumes and networks; create, remove, connect; removal of unused images; pause; import of existing Compose projects; plan, apply, rebuild, take down; earlier versions of the files.

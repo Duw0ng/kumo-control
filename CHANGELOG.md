@@ -3,6 +3,18 @@
 The project follows Semantic Versioning. Development previews must not be
 mistaken for validated production releases.
 
+## [0.2.0-alpha.32] — 2027-01-01 (first update from GitHub)
+
+The first version that Kumo installs by itself from its public page.
+
+### Changed
+- React and the tools of the panel, up to date.
+- A version is built by pressing a button in GitHub, and its tag is made when it is published.
+- The installation with Docker Compose is tested by GitHub on every change.
+
+### Fixed
+- The guide says that Docker over SSH also needs `AllowTcpForwarding`.
+
 ## [0.2.0-alpha.31] — 2027-01-01 (first public version)
 
 ### Added

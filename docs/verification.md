@@ -485,3 +485,13 @@ Second external review. Its four findings about recovery were confirmed in the c
 | The key in the program is 32 bytes long and is the one used when nothing else is set | PASS, in `go test` |
 | Two builds from two clean clones, one with a clean installation of the packages | The same files |
 | A version signed with the real key, GitHub and its workflow, an update from the public page | NOT RUN |
+
+## After publishing v0.2.0-alpha.31, and v0.2.0-alpha.32 (2027-01-01)
+
+| Check | Result |
+|---|---|
+| CI on GitHub: tests with PostgreSQL 16.16, a real SSH server and container, the `Dockerfile` and the installation with Compose | PASS |
+| The build of GitHub and the one of the maintainer for alpha.31 | The same fingerprint |
+| alpha.31 signed, published, found and downloaded from GitHub by the code that Kumo uses, all its files | PASS |
+| alpha.32: `go vet`, `go test -race ./...`, types, format, 63 tests of the panel | PASS |
+| An update from the panel in Windows | NOT RUN |

@@ -8,10 +8,9 @@ single web workspace for them. No agent and no Docker TCP port are required.
 [Español](README.es.md) · [Architecture](docs/architecture.md) ·
 [Security](docs/security.md) · [API](docs/openapi.yaml) · [Changelog](CHANGELOG.md)
 
-> **v0.2.0-alpha.31 — development preview, not production-certified.**
-> Automated tests cover the server, PostgreSQL and the browser logic. Real-host coverage
-> is partial, and the Docker Compose installation below has not been run yet by the
-> maintainer. See [verification status](docs/verification.md).
+> **v0.2.0-alpha.32 — development preview, not production-certified.**
+> Automated tests cover the server, PostgreSQL and the browser logic. The installation
+> with Docker Compose runs on GitHub on every change. Real-host coverage is partial. See [verification status](docs/verification.md).
 
 ## What is included
 

@@ -323,8 +323,7 @@ export const api = {
   changeFirewall: (
     id: string,
     change:
-      | { open: { port: string; proto: string; from: string } }
-      | { close: string; v6: boolean },
+      { open: { port: string; proto: string; from: string } } | { close: string; v6: boolean },
   ) => request<Firewall>('/servers/' + id + '/firewall', 'POST', { ...change, confirm: true }),
   gitKey: (id: string, name: string) =>
     request<{ key: string }>('/servers/' + id + '/git-key', 'POST', { name }),

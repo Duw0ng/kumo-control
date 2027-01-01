@@ -85,8 +85,7 @@ export function fullName(sub: string, zone: string): string {
 }
 
 export type NameState =
-  | { state: 'ready' | 'wildcard' | 'missing' }
-  | { state: 'elsewhere'; record: DnsRecord };
+  { state: 'ready' | 'wildcard' | 'missing' } | { state: 'elsewhere'; record: DnsRecord };
 
 // Does a name already lead to this address?
 export function nameState(records: DnsRecord[], host: string, address: string): NameState {

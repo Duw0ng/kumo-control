@@ -5,10 +5,11 @@ Two builds have to agree: the one of the maintainer and the one of GitHub.
 1. Change the version in `internal/model/version.go`, `web/package.json`, `web/package-lock.json`,
    `web/src/version.ts` and `desktop/iniciar.mjs`, and write its dated section in `CHANGELOG.md`.
 2. `scripts/release.sh FOLDER` builds it in a clean computer with the exact Go and Node that it asks
-   for, from a clean clone of the public repository at the commit of the tag. Test those files, and put
+   for, from a clean clone of the public repository at that commit. Test those files, and put
    **the whole folder** in `versiones/VERSION/`, next to the signer.
-3. Push the commit and a tag: `git tag v0.3.0 && git push origin v0.3.0`.
-4. The **Release** workflow tests, builds and leaves a draft with its fingerprint. Nobody sees it.
+3. Push the commit to `main` and, when CI passes, press **Actions → Release → Run workflow**.
+4. The workflow tests, builds and leaves a draft with its fingerprint. Nobody sees it. The tag is
+   made when it is published.
 5. Run `Firmar version.bat` and type the version. It checks the commit, the list of files and the hash
    of each one, asks for the fingerprint of the draft, and signs only if it is the one of step 2.
 6. Attach `manifest.json.sig` to the draft and publish it. From then on, every Kumo offers it.
