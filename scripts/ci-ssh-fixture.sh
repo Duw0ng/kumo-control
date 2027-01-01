@@ -29,7 +29,7 @@ KbdInteractiveAuthentication no
 PermitRootLogin no
 AllowUsers $(id -un)
 AllowStreamLocalForwarding local
-AllowTcpForwarding no
+AllowTcpForwarding local
 X11Forwarding no
 UsePAM yes
 # The keys are in /tmp, which everybody can write; sshd refuses them otherwise.

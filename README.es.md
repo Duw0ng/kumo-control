@@ -89,8 +89,8 @@ Docker en el servidor. La carpeta de `KUMO_SERVER_BUNDLE` debe tener `kumo-linux
 3. En el panel selecciona Vincular servidor. Completa nombre, host, puerto, usuario,
    huella y clave privada. Deja el control desmarcado para inspección inicial.
 4. Docker requiere permisos de la cuenta sobre `/var/run/docker.sock` y que
-   OpenSSH permita reenvío de socket Unix local (`AllowStreamLocalForwarding local`
-   o `yes`). Si no se cumple, se mostrarán las métricas Linux y el error Docker.
+   OpenSSH permita reenvío de socket Unix local: `AllowStreamLocalForwarding` y también
+   `AllowTcpForwarding` en `local` o `yes`, que es lo que trae de fábrica. Si no se cumple, se mostrarán las métricas Linux y el error Docker.
 5. Habilita control de contenedores solamente si confías en el operador y
    confirma las acciones y consulta el panel de trabajos. Kumo no cambia el
    tiempo de cierre de Docker. Si el resultado es incierto, inspecciona el

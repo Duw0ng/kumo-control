@@ -100,7 +100,8 @@ Do not publish raw plaintext HTTP. The app itself does not yet provision TLS.
    and checks Linux with `uname -s`; only then is registration saved.
 4. Docker is optional. To see Docker workloads, the account must already have
    access to `/var/run/docker.sock` and OpenSSH must permit local Unix-socket
-   forwarding (`AllowStreamLocalForwarding local` or `yes`). If Docker cannot
+   forwarding: `AllowStreamLocalForwarding` and also `AllowTcpForwarding` in
+   `local` or `yes`, which is the default. If Docker cannot
    be accessed, Linux metrics still work and the UI reports the error. Don't
    expose the Docker daemon via TCP. Rootless/custom sockets are not supported.
 5. Explicitly enable control on the intended server and confirm operations.
