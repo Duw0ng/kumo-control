@@ -44,6 +44,10 @@ func (h *composeHost) GitMove(_ context.Context, _ model.Server, _ []byte, targe
 	h.moves = append(h.moves, target)
 	return h.move, nil
 }
+func (h *composeHost) UploadMove(_ context.Context, _ model.Server, _ []byte, target model.ComposeTarget, _ io.Writer) (model.GitMove, error) {
+	h.moves = append(h.moves, target)
+	return h.move, nil
+}
 func (h *composeHost) Project(context.Context, model.Server, []byte, string) ([]model.ProjectContainer, error) {
 	if h.after != nil {
 		h.seen++
@@ -143,5 +147,17 @@ func TestDeploy(t *testing.T) {
 		if c.moves == 2 && c.h.moves[1].Commit != from {
 			t.Errorf("%s: went back to %q", name, c.h.moves[1].Commit)
 		}
+	}
+}
+
+func TestUploadedVersionThatFailsGoesBack(t *testing.T) {
+	id := strings.Repeat("a", 40)
+	store, vault := composeStore(t, true)
+	// The same files: the identity does not change, but it has to go back anyway.
+	h := &composeHost{plans: []model.ComposePlan{plan(model.ComposeSame)}, move: model.GitMove{From: model.GitCommit{ID: id}, To: model.GitCommit{ID: id}}, codes: []int{1, 0}, state: model.ContainerState{Name: "web", Status: "running", Running: true}}
+	r := Runner{Store: store, Remote: h, Vault: vault, wait: func(time.Duration) {}}
+	j := r.RunCompose(model.Job{ID: "j", ServerID: "srv", Project: "app", Action: model.JobUpdate, Status: model.JobQueued}, model.ComposeTarget{Project: "app", Upload: "abcdef"}, "r1", io.Discard)
+	if j.Detail != "rolled_back_compose_failed" || len(h.moves) != 2 || h.moves[1].Back != "abcdef" || h.ran != 2 {
+		t.Fatalf("%+v %+v", j, h.moves)
 	}
 }

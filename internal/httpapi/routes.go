@@ -94,6 +94,8 @@ func (a *API) routes() []route {
 		{manager, "GET", "/servers/{id}/imports/{name}", a.inspectImport, false},
 		{manager, "POST", "/servers/{id}/imports", a.importText, false},
 		{manager, "PUT", "/servers/{id}/imports/archive", a.importArchive, false},
+		{manager, "GET", "/servers/{id}/projects/{project}/uploads", a.uploads, false},
+		{manager, "PUT", "/servers/{id}/projects/{project}/uploads/archive", a.stageUpload, false},
 		{signedIn, "GET", "/jobs/{job}/output", a.jobOutput, false},
 		{viewer, "GET", "/servers/{id}/system", a.system, false},
 		{manager, "GET", "/servers/{id}/services/{service}", a.serviceDetail, false},

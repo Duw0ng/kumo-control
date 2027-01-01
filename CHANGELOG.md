@@ -3,6 +3,14 @@
 The project follows Semantic Versioning. Development previews must not be
 mistaken for validated production releases.
 
+## [0.2.0-alpha.36] — 2027-01-01 (new versions from an archive)
+
+### Added
+- **Upload a new version**: a project that came in a ZIP or TAR is updated with another one. Kumo
+  shows first what changes, keeps the `.env`, the keys, the database files and the domain, builds it
+  and, if it does not work, puts the previous version back by itself.
+- The last three uploaded versions can be taken back.
+
 ## [0.2.0-alpha.35] — 2027-01-01 (several domains)
 
 ### Added

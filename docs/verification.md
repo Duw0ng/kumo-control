@@ -530,3 +530,14 @@ Second external review. Its four findings about recovery were confirmed in the c
 | 50 servers watched at once over SSH (one machine with 50 addresses) | PASS: 29 MB of memory and 0.3 % of a processor for Kumo |
 | The same with 756,000 samples, a week of each: history of 7 days, 20 requests at once | PASS: half in less than 0.22 s |
 | `go vet`, `go test -race ./...`, types, format, 66 tests of the panel | PASS |
+
+## v0.2.0-alpha.36 (2027-01-01)
+
+| Check | Result |
+|---|---|
+| In a real server over SSH, from a browser: import a ZIP, update it with another, and go back | PASS: the `.env` and the volume stay, the file that the new one does not have leaves and returns |
+| A version whose program ends with an error | PASS: the previous one runs again by itself |
+| Repeated upload, cut upload, link that leads outside, folder in the place of a file, failure while writing, file edited by hand, Compose with another name | PASS, in `go test` with a real shell |
+| A real power cut while the files are written | NOT RUN |
+| A server with BusyBox instead of GNU tools | NOT RUN |
+| `go vet`, `go test -race ./...`, types, format, 66 tests of the panel | PASS |

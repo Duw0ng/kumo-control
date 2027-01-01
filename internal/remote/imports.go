@@ -80,8 +80,6 @@ func (SSH) CreateProject(ctx context.Context, s model.Server, key []byte, name s
 	if !ValidImportName(name) {
 		return ErrImportName
 	}
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
 	c, e := connect(ctx, s, key)
 	if e != nil {
 		return e
@@ -90,48 +88,14 @@ func (SSH) CreateProject(ctx context.Context, s model.Server, key []byte, name s
 	if nameTaken(ctx, c, name) {
 		return ErrImportExists
 	}
-	go keepAlive(ctx, c)
-	session, e := c.client.NewSession()
-	if e != nil {
-		return ErrRemote
-	}
-	defer session.Close()
-	in, e := session.StdinPipe()
-	if e != nil {
-		return ErrRemote
-	}
-	out := &capped{max: 4096}
-	session.Stdout, session.Stderr = out, io.Discard
-	if e = session.Start(newFolder(name) + `
+	text, e := c.send(ctx, newFolder(name)+`
 mkdir "$part/files" && tar -xzf - -C "$part/files" && [ -e "$part/files/.kumo-complete" ] && rm -f "$part/files/.kumo-complete" && mv "$part/files" "$final"; code=$?
-rm -rf -- "$part"; echo "@exit $code"`); e != nil {
-		return ErrRemote
-	}
-	zipped := gzip.NewWriter(in)
-	pack := tar.NewWriter(zipped)
-	failure := write(pack)
-	if failure == nil {
-		// The last entry: without it the server discards what it received.
-		failure = pack.WriteHeader(&tar.Header{Name: ".kumo-complete", Mode: 0o600, Typeflag: tar.TypeReg, ModTime: time.Now()})
-	}
-	for _, close := range []func() error{pack.Close, zipped.Close, in.Close} {
-		if e := close(); failure == nil {
-			failure = e
-		}
-	}
-	waited := session.Wait()
-	text := out.String()
-	switch {
-	case strings.Contains(text, "@exists"):
+rm -rf -- "$part"; [ "$code" = 0 ] && (`+uploadFolder(name)+`umask 077; rm -rf -- "$u"; mkdir -p "$u" && cd "$final" && `+fileList+` > "$u/last") 2>/dev/null
+echo "@exit $code"`, write)
+	if strings.Contains(text, "@exists") {
 		return ErrImportExists
-	case errors.Is(failure, ErrImportArchive) || errors.Is(failure, ErrImportLimit):
-		return failure
-	case ctx.Err() != nil:
-		return ErrTimeout
-	case failure == nil && waited == nil && strings.Contains(text, "@exit 0"):
-		return nil
 	}
-	return ErrFileIncomplete
+	return e
 }
 
 // nameTaken: importing over the name of a running project would later act on

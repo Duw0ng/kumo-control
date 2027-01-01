@@ -67,6 +67,9 @@ type Manager interface {
 	GitMove(ctx context.Context, s model.Server, key []byte, target model.ComposeTarget, out io.Writer) (model.GitMove, error)
 	RunClone(ctx context.Context, s model.Server, key []byte, name, address, branch string, out io.Writer) (int, error)
 	CreateProject(ctx context.Context, s model.Server, key []byte, name string, write func(*tar.Writer) error) error
+	StageUpload(ctx context.Context, s model.Server, key []byte, target model.ComposeTarget, write func(*tar.Writer) error) (model.Upload, error)
+	UploadMove(ctx context.Context, s model.Server, key []byte, target model.ComposeTarget, out io.Writer) (model.GitMove, error)
+	Uploads(ctx context.Context, s model.Server, key []byte, project string) ([]model.UploadedVersion, error)
 	InspectProject(ctx context.Context, s model.Server, key []byte, name string) (model.Imported, error)
 	ListProjects(ctx context.Context, s model.Server, key []byte) ([]string, error)
 	RunCompose(ctx context.Context, s model.Server, key []byte, target model.ComposeTarget, action string, out io.Writer) (int, error)

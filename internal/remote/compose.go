@@ -96,15 +96,20 @@ func runScript(command, action string, s model.ComposeSource, project string) st
 		run = command + " pull"
 	case model.JobRebuild, model.JobUpdate, model.JobRelease: // GitMove came before
 		run = command + " up -d --build"
+	case jobReplace:
+		run = command + " up -d --build --force-recreate"
 	case model.JobDown:
 		run = command + " down" // volumes stay
 	}
 	keep := ""
-	if model.ComposeSets(action) {
+	if model.ComposeSets(action) || action == jobReplace {
 		keep = `[ "$code" = 0 ] && ` + keepScript(project, s) + "\n"
 	}
 	return "LC_ALL=C; export LC_ALL; { " + run + " </dev/null 2>&1; code=$?\n" + keep + `echo "@exit $code"; } | ` + keepGoing
 }
+
+// jobReplace is an update or a release whose files came in an archive.
+const jobReplace = "replace"
 
 const keepGoing = `(trap '' PIPE HUP; exec tee /dev/null)`
 
@@ -332,6 +337,10 @@ func (SSH) RunCompose(ctx context.Context, s model.Server, key []byte, target mo
 	command, e := composeCommand(target.Project, source)
 	if e != nil {
 		return 0, e
+	}
+	if target.Upload != "" || target.Back != "" {
+		// A program that reads its files from the folder would go on with the old ones.
+		return c.follow(ctx, runScript(command, jobReplace, source, target.Project), out)
 	}
 	return c.follow(ctx, runScript(command, action, source, target.Project), out)
 }

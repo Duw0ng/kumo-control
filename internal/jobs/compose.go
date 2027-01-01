@@ -178,10 +178,18 @@ func (c *composeChange) deploy(plan model.ComposePlan) (status, detail string, f
 	case e != nil:
 		return model.JobFailed, "dispatch_not_started", e
 	case move.Code != 0:
+		if c.target.Upload != "" || c.target.Back != "" {
+			return model.JobFailed, "upload_failed", nil
+		}
 		return model.JobFailed, "git_failed", nil // nothing changed
 	}
 	back := model.ComposeTarget{Project: c.target.Project, File: c.target.File, Commit: move.From.ID}
 	moved := move.From.ID != move.To.ID
+	if c.target.Upload != "" {
+		back, moved = model.ComposeTarget{Project: c.target.Project, File: c.target.File, Back: c.target.Upload}, true
+	} else if c.target.Back != "" {
+		moved = false // the files of the newer one are gone
+	}
 	record := func(result string) {
 		d.Result, d.Detail = result, detail
 		ctx, cancel := dbContext()
@@ -245,6 +253,9 @@ func (c *composeChange) deploy(plan model.ComposePlan) (status, detail string, f
 func (c *composeChange) move(target model.ComposeTarget) (model.GitMove, error) {
 	work, stop := context.WithTimeout(context.Background(), OperationLimit)
 	defer stop()
+	if target.Upload != "" || target.Back != "" {
+		return c.r.Remote.UploadMove(work, c.s, c.key, target, c.out)
+	}
 	return c.r.Remote.GitMove(work, c.s, c.key, target, c.out)
 }
 

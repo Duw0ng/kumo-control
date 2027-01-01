@@ -7,7 +7,11 @@ import { HookPanel } from './HookPanel';
 import { deployText } from './job-state';
 import { copy, type Language } from './i18n';
 
-export type GitChoice = { branch: string } | { commit: string; subject: string; from?: string };
+export type GitChoice =
+  | { branch: string }
+  | { commit: string; subject: string; from?: string }
+  | { upload: string; name: string }
+  | { back: string; name: string };
 
 // What the repository of a project has, and what Kumo did with it.
 export function GitPanel({

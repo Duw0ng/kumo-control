@@ -668,3 +668,23 @@ export interface Imported {
   propose: GeneratedFile[];
   notes: string[];
 }
+
+export interface UploadList {
+  total: number;
+  files: string[];
+}
+// A new version of a project, received but not applied.
+export interface Upload {
+  id: string;
+  same: number;
+  added: UploadList;
+  changed: UploadList;
+  removed: UploadList;
+  kept: UploadList;
+  edited: UploadList;
+}
+export interface UploadedVersion {
+  id: string;
+  at: string;
+  name: string;
+}

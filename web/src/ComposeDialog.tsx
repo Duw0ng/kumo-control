@@ -5,6 +5,7 @@ import { ApiError, describeCode, formatApiError } from './api-errors';
 import { deployText, jobActive } from './job-state';
 import { GitPanel, type GitChoice } from './GitPanel';
 import { MovePanel } from './MovePanel';
+import { UploadPanel } from './UploadPanel';
 import { VariablesPanel } from './VariablesPanel';
 import { VersionsPanel } from './VersionsPanel';
 import { copy, type Language } from './i18n';
@@ -47,6 +48,7 @@ export function ComposeDialog({
   const [restored, setRestored] = useState(false);
   const [git, setGit] = useState(false);
   const [move, setMove] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [choice, setChoice] = useState<GitChoice | null>(null);
   const box = useRef<HTMLPreElement>(null);
   const allowed = server.terminal && server.control;
@@ -114,6 +116,7 @@ export function ComposeDialog({
     setPanel(false);
     setGit(false);
     setMove(false);
+    setUploading(false);
     setRestored(false);
     try {
       const j = await api.compose(server.id, project, {
@@ -122,6 +125,8 @@ export function ComposeDialog({
         branch: action === 'update' && choice && 'branch' in choice ? choice.branch : '',
         commit: action === 'release' && choice && 'commit' in choice ? choice.commit : '',
         from: action === 'release' && choice && 'commit' in choice ? choice.from || '' : '',
+        ...(choice && 'upload' in choice && { upload: choice.upload, name: choice.name }),
+        ...(choice && 'back' in choice && { back: choice.back }),
         revision: plan?.revision || '',
         confirmName: name,
         defaultTimeoutAcknowledged: accepted,
@@ -136,7 +141,7 @@ export function ComposeDialog({
       setSending(false);
     }
   };
-  const versions = panel || git || move; // one of them replaces the plan
+  const versions = panel || git || move || uploading; // one of them replaces the plan
   const all = !!plan && (plan.builds || plan.imported || !!choice); // actions that can reach every container
   const recreated = plan?.changes.filter((c) => c.change === 'recreate') || [];
   const existing = plan?.changes.filter((c) => c.state) || [];
@@ -255,6 +260,7 @@ export function ComposeDialog({
                     aria-expanded={panel}
                     onClick={() => {
                       setPanel(!panel);
+                      setUploading(false);
                       setGit(false);
                       setMove(false);
                       setRestored(false);
@@ -277,12 +283,28 @@ export function ComposeDialog({
                       {t.gtButton}
                     </button>
                   )}
+                  {plan.imported && !plan.git && project !== 'kumo-control' && (
+                    <button
+                      className="small accent-text"
+                      disabled={running}
+                      aria-expanded={uploading}
+                      onClick={() => {
+                        setUploading(!uploading);
+                        setPanel(false);
+                        setMove(false);
+                        setRestored(false);
+                      }}
+                    >
+                      {t.ulButton}
+                    </button>
+                  )}
                   <button
                     className="small accent-text"
                     disabled={running}
                     aria-expanded={move}
                     onClick={() => {
                       setMove(!move);
+                      setUploading(false);
                       setGit(false);
                       setPanel(false);
                       setRestored(false);
@@ -300,6 +322,20 @@ export function ComposeDialog({
                   onChoose={(c) => {
                     setChoice(c);
                     setGit(false);
+                    setJob(null);
+                    setOutput('');
+                  }}
+                />
+              )}
+              {uploading && (
+                <UploadPanel
+                  server={server.id}
+                  project={project}
+                  file={file}
+                  lang={lang}
+                  onChoose={(c) => {
+                    setChoice(c);
+                    setUploading(false);
                     setJob(null);
                     setOutput('');
                   }}
@@ -459,17 +495,21 @@ export function ComposeDialog({
               )}
             {choice && !running && !versions && (
               <p className="warning-box">
-                {'branch' in choice
-                  ? t.gtToBranch + ' ' + choice.branch + '.'
-                  : (choice.from ? t.cpPromote : t.gtToCommit) +
-                    ' ' +
-                    choice.commit.slice(0, 7) +
-                    ' “' +
-                    choice.subject +
-                    '”. ' +
-                    (choice.from ? t.cpPromoteHelp : t.gtReturnHelp) +
-                    ' ' +
-                    (choice.from ? t.cpTurnsOff : t.gtTurnsOff)}{' '}
+                {'name' in choice
+                  ? 'upload' in choice
+                    ? t.ulReady + ' ' + choice.name + '. ' + t.ulData
+                    : t.ulUndo + ' ' + choice.name + '. ' + t.gtReturnHelp
+                  : 'branch' in choice
+                    ? t.gtToBranch + ' ' + choice.branch + '.'
+                    : (choice.from ? t.cpPromote : t.gtToCommit) +
+                      ' ' +
+                      choice.commit.slice(0, 7) +
+                      ' “' +
+                      choice.subject +
+                      '”. ' +
+                      (choice.from ? t.cpPromoteHelp : t.gtReturnHelp) +
+                      ' ' +
+                      (choice.from ? t.cpTurnsOff : t.gtTurnsOff)}{' '}
                 <button className="small accent-text" onClick={() => setChoice(null)}>
                   {t.gtForget}
                 </button>
@@ -484,6 +524,7 @@ export function ComposeDialog({
                     setPanel(false);
                     setGit(false);
                     setMove(false);
+                    setUploading(false);
                   }}
                 >
                   {t.vsBack}
@@ -524,20 +565,28 @@ export function ComposeDialog({
                     {t.cmDown}
                   </button>
                 )}
-                {plan?.git && existing.length > 0 && (
+                {plan && ((plan.git && existing.length > 0) || (choice && 'name' in choice)) && (
                   <button
                     className={choice ? 'primary' : 'secondary'}
                     disabled={!consent || !!plan.problem}
                     title={choice ? undefined : t.cmUpdateHelp}
-                    onClick={() => send(choice && 'commit' in choice ? 'release' : 'update')}
+                    onClick={() =>
+                      send(
+                        choice && ('commit' in choice || 'back' in choice) ? 'release' : 'update',
+                      )
+                    }
                   >
                     {!choice
                       ? t.cmUpdate
-                      : 'branch' in choice
-                        ? t.gtToBranch + ' ' + choice.branch
-                        : (choice.from ? t.cpPromote : t.gtToCommit) +
-                          ' ' +
-                          choice.commit.slice(0, 7)}
+                      : 'name' in choice
+                        ? 'upload' in choice
+                          ? t.ulApply
+                          : t.ulBack
+                        : 'branch' in choice
+                          ? t.gtToBranch + ' ' + choice.branch
+                          : (choice.from ? t.cpPromote : t.gtToCommit) +
+                            ' ' +
+                            choice.commit.slice(0, 7)}
                   </button>
                 )}
                 {!choice && plan?.builds && existing.length > 0 && (

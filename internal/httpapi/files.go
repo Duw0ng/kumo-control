@@ -23,7 +23,7 @@ const (
 
 // isTransfer recognizes requests that move whole files and own their limits.
 func isTransfer(r *http.Request) bool {
-	return strings.HasPrefix(r.URL.Path, "/api/v1/backups/") && strings.HasSuffix(r.URL.Path, "/download") || strings.HasPrefix(r.URL.Path, "/api/v1/servers/") && (strings.HasSuffix(r.URL.Path, "/files/download") || strings.HasSuffix(r.URL.Path, "/files/upload") || strings.HasSuffix(r.URL.Path, "/imports/archive"))
+	return strings.HasPrefix(r.URL.Path, "/api/v1/backups/") && strings.HasSuffix(r.URL.Path, "/download") || strings.HasPrefix(r.URL.Path, "/api/v1/servers/") && (strings.HasSuffix(r.URL.Path, "/files/download") || strings.HasSuffix(r.URL.Path, "/files/upload") || strings.HasSuffix(r.URL.Path, "/imports/archive") || strings.HasSuffix(r.URL.Path, "/uploads/archive"))
 }
 
 func fileFailure(w http.ResponseWriter, e error) {

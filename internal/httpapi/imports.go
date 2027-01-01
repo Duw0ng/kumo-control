@@ -44,7 +44,7 @@ var errAudit = errors.New("audit unavailable")
 
 func importError(w http.ResponseWriter, e error) {
 	code, message := remote.ErrorInfo(e)
-	status := map[string]int{"import_name": 400, "import_url": 400, "import_archive": 400, "import_limit": 413, "import_exists": 409, "import_missing": 404, "git_repo": 409, "git_key": 502, "version_missing": 404, "version_files": 409, "file_permission": 403, "join_files": 409, "join_taken": 409, "join_names": 409, "join_network": 409, "site_host": 400, "site_taken": 409, "site_missing": 404, "site_target": 409, "site_closed": 409, "site_redirect": 409, "site_used": 409, "home_factor": 409, "proxy_not_ready": 409, "proxy_changed": 409, "proxy_rejected": 422, "firewall_rule": 400, "firewall_kind": 409, "firewall_ssh": 409, "firewall_gone": 409, "firewall_failed": 502, "service_sudo": 409, "copy_source": 409, "copy_shared": 409, "copy_compose": 422, "copy_clone": 502, "task_invalid": 400, "task_schedule": 400, "task_cron": 409, "task_denied": 409, "task_changed": 409, "task_missing": 404, "task_running": 409, "move_same": 400, "home_refused": 409, "home_gone": 404, "home_start": 502, "home_data": 502, "home_build": 502, "firewall_on": 409, "firewall_undone": 502, "linux_name": 400, "linux_key": 400, "linux_taken": 409, "linux_gone": 404, "linux_core": 409, "linux_busy": 409, "linux_failed": 502, "database_name": 400, "database_taken": 409, "database_user": 409, "database_failed": 502}[code]
+	status := map[string]int{"import_name": 400, "import_url": 400, "import_archive": 400, "import_limit": 413, "import_exists": 409, "upload_compose": 409, "upload_gone": 404, "import_missing": 404, "git_repo": 409, "git_key": 502, "version_missing": 404, "version_files": 409, "file_permission": 403, "join_files": 409, "join_taken": 409, "join_names": 409, "join_network": 409, "site_host": 400, "site_taken": 409, "site_missing": 404, "site_target": 409, "site_closed": 409, "site_redirect": 409, "site_used": 409, "home_factor": 409, "proxy_not_ready": 409, "proxy_changed": 409, "proxy_rejected": 422, "firewall_rule": 400, "firewall_kind": 409, "firewall_ssh": 409, "firewall_gone": 409, "firewall_failed": 502, "service_sudo": 409, "copy_source": 409, "copy_shared": 409, "copy_compose": 422, "copy_clone": 502, "task_invalid": 400, "task_schedule": 400, "task_cron": 409, "task_denied": 409, "task_changed": 409, "task_missing": 404, "task_running": 409, "move_same": 400, "home_refused": 409, "home_gone": 404, "home_start": 502, "home_data": 502, "home_build": 502, "firewall_on": 409, "firewall_undone": 502, "linux_name": 400, "linux_key": 400, "linux_taken": 409, "linux_gone": 404, "linux_core": 409, "linux_busy": 409, "linux_failed": 502, "database_name": 400, "database_taken": 409, "database_user": 409, "database_failed": 502}[code]
 	switch {
 	case errors.Is(e, errAudit):
 		failCode(w, 503, "audit_unavailable", "Audit unavailable; operation blocked")
@@ -171,6 +171,43 @@ func (a *API) importText(w http.ResponseWriter, r *http.Request) {
 
 // importArchive keeps the upload in a temporary file while it is checked.
 func (a *API) importArchive(w http.ResponseWriter, r *http.Request) {
+	a.receive(w, r, func(r *http.Request, write func(*tar.Writer) error) {
+		a.create(w, r, r.URL.Query().Get("name"), archiveTime, write)
+	})
+}
+
+const archiveTime = 15 * time.Minute
+
+// uploadable: Git brings its own versions, and Kumo updates itself.
+func uploadable(p model.ComposePlan) bool {
+	return p.Imported && !p.Git && p.Project != model.HomeProject
+}
+
+// stageUpload receives a new version of a project and compares it. What runs is
+// not touched.
+func (a *API) stageUpload(w http.ResponseWriter, r *http.Request) {
+	target := model.ComposeTarget{Project: r.PathValue("project"), File: r.URL.Query().Get("file")}
+	if target.Project == model.HomeProject {
+		failCode(w, 409, "not_imported", "Only available for projects imported with Kumo")
+		return
+	}
+	a.receive(w, r, func(r *http.Request, write func(*tar.Writer) error) {
+		a.withProjects(w, r, archiveTime, func(ctx context.Context, s model.Server, key []byte) (any, error) {
+			if a.audit(ctx, "project.upload", s.ID, target.Project, "requested") != nil {
+				return nil, errAudit
+			}
+			return a.remote.StageUpload(ctx, s, key, target, write)
+		})
+	})
+}
+
+func (a *API) uploads(w http.ResponseWriter, r *http.Request) {
+	a.withProjects(w, r, 20*time.Second, func(ctx context.Context, s model.Server, key []byte) (any, error) {
+		return a.remote.Uploads(ctx, s, key, r.PathValue("project"))
+	})
+}
+
+func (a *API) receive(w http.ResponseWriter, r *http.Request, use func(*http.Request, func(*tar.Writer) error)) {
 	if media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); media != "application/octet-stream" || r.Header.Get("Origin") != a.origin {
 		failCode(w, 415, "unsupported_media", "Unsupported upload")
 		return
@@ -214,5 +251,5 @@ func (a *API) importArchive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(20 * time.Minute))
-	a.create(w, r, r.URL.Query().Get("name"), 15*time.Minute, write)
+	use(r, write)
 }

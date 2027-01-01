@@ -68,6 +68,15 @@ func TestComposeConsent(t *testing.T) {
 func (f *fakeRemote) RunClone(context.Context, model.Server, []byte, string, string, string, io.Writer) (int, error) {
 	return 0, nil
 }
+func (f *fakeRemote) StageUpload(_ context.Context, _ model.Server, _ []byte, _ model.ComposeTarget, write func(*tar.Writer) error) (model.Upload, error) {
+	return model.Upload{ID: "abcdef"}, write(tar.NewWriter(io.Discard))
+}
+func (f *fakeRemote) UploadMove(context.Context, model.Server, []byte, model.ComposeTarget, io.Writer) (model.GitMove, error) {
+	return model.GitMove{Code: 1}, nil
+}
+func (f *fakeRemote) Uploads(context.Context, model.Server, []byte, string) ([]model.UploadedVersion, error) {
+	return []model.UploadedVersion{}, nil
+}
 func (f *fakeRemote) CreateProject(_ context.Context, _ model.Server, _ []byte, name string, write func(*tar.Writer) error) error {
 	f.created = &bytes.Buffer{}
 	w := tar.NewWriter(f.created)

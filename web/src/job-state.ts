@@ -72,6 +72,7 @@ export function deployText(detail: string, t: Record<string, unknown>): string {
   if (detail.startsWith('rolled_back_')) return String(t.gtRolledBack);
   const key = {
     git_failed: 'gtGitFailed',
+    upload_failed: 'ulFailed',
     new_files_invalid: 'gtInvalid',
     new_risks: 'gtNewRisks',
     review_needed: 'gtReview',

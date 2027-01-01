@@ -1,2 +1,2 @@
 // Must match package.json; job-state.test.ts enforces it.
-export const VERSION = '0.2.0-alpha.35';
+export const VERSION = '0.2.0-alpha.36';

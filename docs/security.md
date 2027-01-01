@@ -302,3 +302,10 @@ Reviewed by reading: sessions, second factor, permissions of every route, what e
 ## v0.2.0-alpha.35: several domains
 
 - A name that leads to another one only leads to a site that Kumo published in the same server, always with HTTPS, and never in a chain. Nobody can write a free address there. The site that receives others cannot be removed before them.
+
+## v0.2.0-alpha.36: new versions from an archive
+
+- The archive has the same limits as in an import: only files and folders, always inside the project. A link of the project that leads outside stops the update before anything changes.
+- `.env`, keys and database files that already are on the server win over the ones of the archive. A file is only deleted when the previous archive brought it and nobody changed it since.
+- It needs the permission to manage the server. New permissions asked by the new files stop it for review, as with Git.
+- What is replaced stays in `~/.kumo/uploads`, readable only by the SSH user, for the last three versions. It can contain what the old files had.

@@ -47,6 +47,8 @@ Los puertos 80 y 443 tienen que estar abiertos en el servidor **y** en el panel 
 
 - **Actualizar:** con Git, abre el proyecto y trae la versión nueva. Si no arranca, vuelve la anterior.
   Puedes dejar las **actualizaciones automáticas** encendidas.
+- **Actualizar con un ZIP:** en **Importar**, abre el proyecto, toca **Revisar y ejecutar** y después
+  **Subir versión nueva**. Ves qué cambia antes de aceptar. Tu `.env` y los datos quedan.
 - **Copias:** en **Copias**, activa la diaria de su base de datos y sus carpetas.
 - **Avisos:** en **Monitoreo**, agrega su dirección. Kumo avisa si deja de responder o si vence el
   certificado.

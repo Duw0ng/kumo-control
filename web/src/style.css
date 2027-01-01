@@ -2435,3 +2435,19 @@ a.button:hover {
 .extra-add {
   margin-top: 12px;
 }
+.upload-form {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin: 12px 0;
+}
+.versions details {
+  margin: 8px 0;
+}
+.versions details ul {
+  max-height: 180px;
+  overflow: auto;
+  margin: 6px 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}

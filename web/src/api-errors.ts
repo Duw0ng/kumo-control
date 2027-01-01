@@ -314,9 +314,17 @@ const messages: Record<string, [string, string]> = {
     'Use lowercase letters, numbers, hyphens and underscores for the name.',
     'Usa minúsculas, números, guiones y guiones bajos para el nombre.',
   ],
+  upload_compose: [
+    'The archive has a Compose file with another name than the one this project uses. Rename it in the archive, and upload it again.',
+    'El archivo trae el Compose con otro nombre que el que usa este proyecto. Cámbiale el nombre dentro del archivo y súbelo de nuevo.',
+  ],
+  upload_gone: [
+    'That upload is no longer there. Upload it again.',
+    'Esa versión ya no está. Súbela de nuevo.',
+  ],
   import_exists: [
-    'There is already a project or folder with that name. Choose another.',
-    'Ya existe un proyecto o una carpeta con ese nombre. Elige otro.',
+    'There is already a project with that name. To replace it, open it below and press “Upload a new version”.',
+    'Ya hay un proyecto con ese nombre. Para reemplazarlo, ábrelo abajo y toca “Subir versión nueva”.',
   ],
   import_url: [
     'Use an https:// address without a user or password in it, or git@server:owner/project.',

@@ -18,6 +18,9 @@ type ComposeTarget struct {
 	Branch, Commit string
 	From           string // test copy that has that commit
 	Auto           bool   // started by Kumo
+	// For updates from an archive: the one received, or the last one to take back.
+	Upload, Back string
+	Name         string // of the archive
 }
 
 // Imported is a project folder in ~/kumo of the SSH user.

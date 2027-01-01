@@ -47,6 +47,8 @@ Ports 80 and 443 must be open in the server **and** in the panel of the provider
 
 - **Update:** with Git, open the project and bring the new version. If it does not start, the previous
   one comes back. Automatic updates are optional.
+- **Update with a ZIP:** in **Import**, open the project, press **Review and run** and then **Upload a
+  new version**. You see what changes before you accept. Your `.env` and the data stay.
 - **Copies:** in **Backups**, turn on the daily one of its database and its folders.
 - **Alerts:** in **Monitoring**, add its address.
 

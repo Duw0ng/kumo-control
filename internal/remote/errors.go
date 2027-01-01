@@ -207,6 +207,10 @@ func ErrorInfo(e error) (code, message string) {
 		return "proxy_rejected", strings.TrimPrefix(e.Error(), ErrProxyRejected.Error()+": ")
 	case errors.Is(e, ErrImportName):
 		return "import_name", ErrImportName.Error()
+	case errors.Is(e, ErrUploadCompose):
+		return "upload_compose", ErrUploadCompose.Error()
+	case errors.Is(e, ErrUploadGone):
+		return "upload_gone", ErrUploadGone.Error()
 	case errors.Is(e, ErrImportExists):
 		return "import_exists", ErrImportExists.Error()
 	case errors.Is(e, ErrImportURL):

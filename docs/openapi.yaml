@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kumo Control API
-  version: 0.2.0-alpha.35
+  version: 0.2.0-alpha.36
   description: Single-admin, self-hosted development preview. Same-origin Origin header required on mutations; cookie session required except health, login and idempotent logout.
 servers:
   - url: http://localhost:8080/api/v1
@@ -402,6 +402,40 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/uploads:
+    get:
+      summary: Uploaded versions that can be taken back, the last one first
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+  /servers/{id}/projects/{project}/uploads/archive:
+    put:
+      summary: Receive a new version of a project and compare it; applies nothing
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: project, in: path, required: true, schema: {type: string}}
+        - {name: file, in: query, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200': {description: OK}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
   /servers/{id}/imports/archive:
     put:
       summary: Create a project from a zip, tar or tar.gz

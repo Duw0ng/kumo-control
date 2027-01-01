@@ -108,6 +108,9 @@ func (a *API) composeRun(w http.ResponseWriter, r *http.Request) {
 		Branch                     string `json:"branch"`
 		Commit                     string `json:"commit"`
 		From                       string `json:"from"` // test copy that has the commit
+		Upload                     string `json:"upload"`
+		Back                       string `json:"back"` // the upload to take back
+		Name                       string `json:"name"` // of the archive
 	}
 	if !decode(w, r, &b) {
 		return
@@ -116,12 +119,21 @@ func (a *API) composeRun(w http.ResponseWriter, r *http.Request) {
 		failCode(w, 400, "confirmation_required", "Explicit confirmation required")
 		return
 	}
-	if b.Branch != "" && b.Action != model.JobUpdate || (b.Action == model.JobRelease) != model.ValidCommit(b.Commit) || b.From != "" && (b.Action != model.JobRelease || !remote.ValidImportName(b.From)) {
+	if b.Branch != "" && b.Action != model.JobUpdate || b.Back == "" && (b.Action == model.JobRelease) != model.ValidCommit(b.Commit) || b.From != "" && (b.Action != model.JobRelease || !remote.ValidImportName(b.From)) {
 		failCode(w, 400, "git_target", "Choose a branch or a commit of the project")
+		return
+	}
+	archive := b.Upload != "" || b.Back != ""
+	if b.Upload != "" && (b.Action != model.JobUpdate || !remote.ValidUpload(b.Upload) || b.Back != "") || b.Back != "" && (b.Action != model.JobRelease || !remote.ValidUpload(b.Back)) || archive && b.Branch+b.Commit+b.From != "" || len(b.Name) > 200 {
+		failCode(w, 400, "git_target", "Choose one version of the project")
 		return
 	}
 	s, plan, ok := a.composeFor(w, r, b.File)
 	if !ok {
+		return
+	}
+	if archive && !uploadable(plan) {
+		failCode(w, 409, "not_imported", "Only available for projects imported with Kumo")
 		return
 	}
 	if b.Action != model.JobPull {
@@ -129,7 +141,7 @@ func (a *API) composeRun(w http.ResponseWriter, r *http.Request) {
 			failCode(w, 409, "plan_changed", "The project changed; review the plan again")
 			return
 		}
-		if (b.Action == model.JobUpdate || b.Action == model.JobRelease) && !plan.Git || b.Action == model.JobDown && !plan.Imported {
+		if (b.Action == model.JobUpdate || b.Action == model.JobRelease) && !plan.Git && !archive || b.Action == model.JobDown && !plan.Imported {
 			failCode(w, 409, "not_imported", "Only available for projects imported with Kumo")
 			return
 		}
@@ -152,7 +164,7 @@ func (a *API) composeRun(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if b.Action == model.JobRelease {
+	if b.Action == model.JobRelease && !archive {
 		// Otherwise the next check would bring the newer version back.
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		e := a.db.DeleteGitWatch(ctx, s.ID, plan.Project)
@@ -162,7 +174,7 @@ func (a *API) composeRun(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	target := model.ComposeTarget{Project: plan.Project, File: b.File, Branch: b.Branch, Commit: b.Commit, From: b.From}
+	target := model.ComposeTarget{Project: plan.Project, File: b.File, Branch: b.Branch, Commit: b.Commit, From: b.From, Upload: b.Upload, Back: b.Back, Name: b.Name}
 	a.projectJob(w, r, model.Job{ServerID: s.ID, Project: plan.Project, Action: b.Action, DefaultTimeoutAcknowledged: b.DefaultTimeoutAcknowledged}, func(run jobs.Runner, j model.Job, out outputWriter) {
 		run.RunCompose(j, target, plan.Revision, out)
 	})

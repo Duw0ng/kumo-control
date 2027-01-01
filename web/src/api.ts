@@ -1,4 +1,6 @@
 import type {
+  Upload,
+  UploadedVersion,
   DatabaseStatus,
   Destination,
   Cloud,
@@ -139,6 +141,26 @@ function uploadFile(
   });
   return { done, cancel: () => x.abort() };
 }
+const sendArchive = <T>(path: string, file: File, onProgress: (ratio: number) => void) =>
+  new Promise<T>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', '/api/v1' + path);
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onerror = () => reject(new ApiError(0, 'network_error', ''));
+    x.onload = () => {
+      let data;
+      try {
+        data = JSON.parse(x.responseText || 'null');
+      } catch {
+        data = null; // a proxy answered
+      }
+      if (x.status === 200) resolve(data);
+      else reject(new ApiError(x.status, data?.code || 'internal_error', data?.error || ''));
+    };
+    x.send(file);
+  });
+
 export const api = {
   session: (signal?: AbortSignal) => request<Me>('/session', 'GET', undefined, signal),
   users: () => request<User[]>('/users'),
@@ -236,6 +258,9 @@ export const api = {
       branch?: string;
       commit?: string;
       from?: string;
+      upload?: string;
+      back?: string;
+      name?: string;
       file?: string;
       revision: string;
       confirmName: string;
@@ -408,19 +433,32 @@ export const api = {
       confirm: true,
     }),
   importArchive: (id: string, name: string, file: File, onProgress: (ratio: number) => void) =>
-    new Promise<Imported>((resolve, reject) => {
-      const x = new XMLHttpRequest();
-      x.open('PUT', '/api/v1/servers/' + id + '/imports/archive?name=' + encodeURIComponent(name));
-      x.setRequestHeader('Content-Type', 'application/octet-stream');
-      x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-      x.onerror = () => reject(new ApiError(0, 'network_error', ''));
-      x.onload = () => {
-        const data = JSON.parse(x.responseText || 'null');
-        if (x.status === 200) resolve(data);
-        else reject(new ApiError(x.status, data?.code || 'internal_error', data?.error || ''));
-      };
-      x.send(file);
-    }),
+    sendArchive<Imported>(
+      '/servers/' + id + '/imports/archive?name=' + encodeURIComponent(name),
+      file,
+      onProgress,
+    ),
+  uploads: (id: string, project: string) =>
+    request<UploadedVersion[]>(
+      '/servers/' + id + '/projects/' + encodeURIComponent(project) + '/uploads',
+    ),
+  stageUpload: (
+    id: string,
+    project: string,
+    compose: string,
+    file: File,
+    onProgress: (ratio: number) => void,
+  ) =>
+    sendArchive<Upload>(
+      '/servers/' +
+        id +
+        '/projects/' +
+        encodeURIComponent(project) +
+        '/uploads/archive?file=' +
+        encodeURIComponent(compose),
+      file,
+      onProgress,
+    ),
   system: (id: string) => request<SystemInfo>('/servers/' + id + '/system'),
   service: (id: string, name: string) =>
     request<ServiceDetail>('/servers/' + id + '/services/' + encodeURIComponent(name)),
