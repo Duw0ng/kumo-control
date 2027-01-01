@@ -46,7 +46,7 @@ function leerOculto() {
 }
 let lineas; // cuando no es una consola, por ejemplo en las pruebas
 async function preguntar(texto, { secreto = false } = {}) {
-  process.stdout.write(texto);
+  if (!process.stdin.isTTY || secreto) process.stdout.write(texto);
   if (!process.stdin.isTTY) {
     lineas ??= createInterface({ input: process.stdin })[Symbol.asyncIterator]();
     const { value, done } = await lineas.next();
@@ -56,7 +56,7 @@ async function preguntar(texto, { secreto = false } = {}) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   return new Promise((listo, falla) => {
     rl.on('SIGINT', () => { rl.close(); falla(new Alto('Cancelado.')); });
-    rl.question('', (r) => { rl.close(); listo(r); });
+    rl.question(texto, (r) => { rl.close(); listo(r); });
   });
 }
 

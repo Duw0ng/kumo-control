@@ -32,9 +32,11 @@ AllowStreamLocalForwarding local
 AllowTcpForwarding no
 X11Forwarding no
 UsePAM yes
+# The keys are in /tmp, which everybody can write; sshd refuses them otherwise.
+StrictModes no
 CONFIG
 sudo /usr/sbin/sshd -t -f "$fixture/sshd_config"
-sudo /usr/sbin/sshd -f "$fixture/sshd_config"
+sudo /usr/sbin/sshd -f "$fixture/sshd_config" -E "$fixture/sshd.log"
 cid="$(docker run -d --stop-timeout 60 --name "kumo-ci-$RANDOM" alpine:3.22 sh -c 'trap "echo graceful-stop-begin; sleep 40; echo graceful-stop-complete; exit 0" TERM; echo kumo-fixture; while :; do sleep 1; done')"
 export KUMO_TEST_SSH_HOST=127.0.0.1 KUMO_TEST_SSH_PORT=2222
 export KUMO_TEST_SSH_USER="$(id -un)" KUMO_TEST_SSH_KEY_FILE="$fixture/client"
@@ -45,4 +47,4 @@ for i in $(seq 1 30); do
   if docker logs "$cid" 2>&1 | grep -q kumo-fixture; then break; fi
   sleep 1
 done
-go test -v -count=1 -run '^TestLiveFixture$' ./internal/remote
+go test -v -count=1 -run '^TestLiveFixture$' ./internal/remote || { sudo tail -n 30 "$fixture/sshd.log"; exit 1; }
