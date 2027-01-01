@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from './api';
 import { formatApiError } from './api-errors';
-import { apps, render, REVIEWED, validParam, type App } from './catalog-apps';
+import { apps, findApps, groups, render, REVIEWED, validParam, type App } from './catalog-apps';
 import { copy, type Language } from './i18n';
 
 // Chooses an application and leaves its project ready to review and run.
@@ -19,6 +19,9 @@ export function CatalogPanel({
   const t = copy[lang];
   const i = lang === 'es' ? 1 : 0;
   const [app, setApp] = useState<App | null>(null);
+  const [search, setSearch] = useState('');
+  const [group, setGroup] = useState('');
+  const shown = findApps(search, group);
   const [name, setName] = useState('');
   const [port, setPort] = useState('');
   const [open, setOpen] = useState(false);
@@ -63,8 +66,28 @@ export function CatalogPanel({
         <p className="muted tiny">
           {t.caHelp} {REVIEWED}.
         </p>
+        <div className="catalog-filter">
+          <input
+            type="search"
+            aria-label={t.caSearch}
+            placeholder={t.caSearch}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select aria-label={t.caGroup} value={group} onChange={(e) => setGroup(e.target.value)}>
+            <option value="">
+              {t.caAll} ({apps.length})
+            </option>
+            {groups.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name[i]}
+              </option>
+            ))}
+          </select>
+        </div>
+        {!shown.length && <p className="muted">{t.caNone}</p>}
         <div className="app-grid">
-          {apps.map((a) => (
+          {shown.map((a) => (
             <button key={a.id} type="button" className="app-card" onClick={() => choose(a)}>
               <strong>{a.name}</strong>
               <span>{a.about[i]}</span>

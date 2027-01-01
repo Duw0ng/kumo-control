@@ -2085,6 +2085,19 @@ a.button:hover {
   width: auto;
   min-width: 140px;
 }
+.catalog-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.catalog-filter input {
+  flex: 1 1 220px;
+}
+.catalog-filter select {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 100%;
+}
 .app-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));

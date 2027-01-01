@@ -998,6 +998,10 @@ export const copy = {
     caHelp:
       'Ready-made projects. Kumo generates the passwords, shows the plan and starts nothing without your approval. Images checked on',
     caMemory: 'Needs about',
+    caSearch: 'Search: music, database, notes…',
+    caGroup: 'Kind of application',
+    caAll: 'All',
+    caNone: 'There is nothing like that. Any other image can be installed from the Image tab.',
     caPrepare: 'Prepare project',
     caBack: 'Back to the catalog',
     caReady: 'The project is on the server, still stopped. Review the plan to start it.',
@@ -2614,6 +2618,10 @@ export const copy = {
     caHelp:
       'Proyectos listos. Kumo genera las contraseñas, muestra el plan y no inicia nada sin tu aprobación. Imágenes comprobadas el',
     caMemory: 'Necesita cerca de',
+    caSearch: 'Buscar: música, base de datos, notas…',
+    caGroup: 'Tipo de aplicación',
+    caAll: 'Todas',
+    caNone: 'No hay nada así. Cualquier otra imagen se instala desde la pestaña Imagen.',
     caPrepare: 'Preparar proyecto',
     caBack: 'Volver al catálogo',
     caReady: 'El proyecto ya está en el servidor, todavía detenido. Revisa el plan para iniciarlo.',

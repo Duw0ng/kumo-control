@@ -1,9 +1,13 @@
+import { more } from './catalog-more.ts';
+
 // Applications reviewed by hand. Each entry only describes: nothing here is
 // downloaded or executed until its plan is accepted.
-export const REVIEWED = '2026-12-31';
+export const REVIEWED = '2027-01-01';
 
-type Text = [en: string, es: string];
-interface Param {
+export type Group =
+  'web' | 'files' | 'media' | 'notes' | 'monitor' | 'dev' | 'data' | 'ai' | 'home' | 'games';
+export type Text = [en: string, es: string];
+export interface Param {
   id: string;
   label: Text;
   value: string;
@@ -14,6 +18,7 @@ interface Param {
 export interface App {
   id: string;
   name: string;
+  group: Group;
   about: Text;
   license: string;
   memory: number; // MB it needs to work comfortably
@@ -47,10 +52,11 @@ const database: Text = [
   'Solo la alcanza este servidor. Su contraseña está en el archivo .env del proyecto. Para usarla desde otro proyecto, conecta los dos a la misma red en Recursos Docker.',
 ];
 
-export const apps: App[] = [
+const first: App[] = [
   {
     id: 'uptime-kuma',
     name: 'Uptime Kuma',
+    group: 'monitor',
     about: [
       'Watches websites and services and shows a status page.',
       'Vigila sitios y servicios y muestra una página de estado.',
@@ -74,6 +80,7 @@ volumes:
   {
     id: 'vaultwarden',
     name: 'Vaultwarden',
+    group: 'notes',
     about: [
       'Password manager for the Bitwarden applications.',
       'Gestor de contraseñas para las aplicaciones de Bitwarden.',
@@ -104,6 +111,7 @@ volumes:
   {
     id: 'wordpress',
     name: 'WordPress',
+    group: 'web',
     about: ['Websites and blogs, with its database.', 'Sitios web y blogs, con su base de datos.'],
     license: 'GPL-2.0',
     memory: 768,
@@ -150,6 +158,7 @@ volumes:
   {
     id: 'n8n',
     name: 'n8n',
+    group: 'dev',
     about: [
       'Automates tasks by joining services with each other.',
       'Automatiza tareas uniendo unos servicios con otros.',
@@ -181,6 +190,7 @@ volumes:
   {
     id: 'gitea',
     name: 'Gitea',
+    group: 'dev',
     about: ['Your own Git repositories.', 'Tus propios repositorios de Git.'],
     license: 'MIT',
     memory: 512,
@@ -207,6 +217,7 @@ volumes:
   {
     id: 'jellyfin',
     name: 'Jellyfin',
+    group: 'media',
     about: [
       'Your films, series and music on any screen.',
       'Tus películas, series y música en cualquier pantalla.',
@@ -236,6 +247,7 @@ volumes:
   {
     id: 'freshrss',
     name: 'FreshRSS',
+    group: 'notes',
     about: [
       'Reads news from many sites in one place.',
       'Lee noticias de muchos sitios en un lugar.',
@@ -265,6 +277,7 @@ volumes:
   {
     id: 'minecraft',
     name: 'Minecraft Java',
+    group: 'games',
     about: ['One Minecraft server, without a panel.', 'Un servidor de Minecraft, sin panel.'],
     license: 'Apache-2.0 + Minecraft EULA',
     memory: 3072,
@@ -321,6 +334,7 @@ volumes:
   {
     id: 'crafty',
     name: 'Crafty Controller',
+    group: 'games',
     about: [
       'Panel to create and manage several Minecraft servers.',
       'Panel para crear y manejar varios servidores de Minecraft.',
@@ -351,6 +365,7 @@ volumes:
   {
     id: 'postgres',
     name: 'PostgreSQL',
+    group: 'data',
     about: ['Database.', 'Base de datos.'],
     license: 'PostgreSQL',
     memory: 256,
@@ -380,6 +395,7 @@ volumes:
   {
     id: 'mariadb',
     name: 'MariaDB',
+    group: 'data',
     about: ['Database compatible with MySQL.', 'Base de datos compatible con MySQL.'],
     license: 'GPL-2.0',
     memory: 256,
@@ -409,6 +425,7 @@ volumes:
   {
     id: 'redis',
     name: 'Redis',
+    group: 'data',
     about: [
       'Fast storage in memory for other programs.',
       'Almacén rápido en memoria para otros programas.',
@@ -441,6 +458,7 @@ volumes:
   {
     id: 'adminer',
     name: 'Adminer',
+    group: 'data',
     about: [
       'Looks inside databases from the browser.',
       'Mira dentro de las bases de datos desde el navegador.',
@@ -461,6 +479,38 @@ volumes:
 `,
   },
 ];
+
+export const apps: App[] = [...first, ...more({ zone, address, register, database })].sort((a, b) =>
+  a.name.localeCompare(b.name),
+);
+export const groups: [Group, Text][] = [
+  ['web', ['Websites', 'Sitios web']],
+  ['data', ['Databases', 'Bases de datos']],
+  ['files', ['Files and documents', 'Archivos y documentos']],
+  ['notes', ['Organization', 'Organización']],
+  ['media', ['Films, music and books', 'Películas, música y libros']],
+  ['dev', ['Development', 'Desarrollo']],
+  ['monitor', ['Monitoring and notices', 'Monitoreo y avisos']],
+  ['ai', ['Artificial intelligence', 'Inteligencia artificial']],
+  ['home', ['Home', 'Casa']],
+  ['games', ['Games', 'Juegos']],
+];
+
+// Finds by name, description or group, without accents.
+const plain = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+export function findApps(text: string, group: string): App[] {
+  const words = plain(text).split(/\s+/).filter(Boolean);
+  return apps.filter((a) => {
+    const all = plain(
+      [a.name, a.id, ...a.about, ...groups.find((g) => g[0] === a.group)![1]].join(' '),
+    );
+    return (!group || a.group === group) && words.every((w) => all.includes(w));
+  });
+}
 
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
 export function secret(length = 32): string {

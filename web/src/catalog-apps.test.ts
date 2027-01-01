@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apps, render, secret, validParam } from './catalog-apps.ts';
+import { apps, findApps, groups, render, secret, validParam } from './catalog-apps.ts';
 
 test('every application is complete and safe by default', () => {
   assert.equal(new Set(apps.map((a) => a.id)).size, apps.length);
@@ -9,11 +9,14 @@ test('every application is complete and safe by default', () => {
     const values = Object.fromEntries((app.params || []).map((p) => [p.id, p.value]));
     for (const p of app.params || []) assert.ok(validParam(p, p.value), app.id + ' ' + p.id);
     const { compose, env } = render(app, app.port!.value, false, values);
-    assert.ok(compose.includes(`"127.0.0.1:${app.port!.value}:${app.port!.inside}"`), app.id);
+    assert.match(
+      compose,
+      new RegExp(`"127\\.0\\.0\\.1:${app.port!.value}:${app.port!.inside}(/udp)?"`),
+    );
     assert.ok(!/privileged|docker\.sock|network_mode|cap_add/.test(compose), app.id);
     assert.ok(!compose.includes('{port}'), app.id);
     // Every variable has a value or a default, and no password is written in the file.
-    for (const [, name, fallback] of compose.matchAll(/\$\{(\w+)(:-[^}]*)?\}/g))
+    for (const [, name, fallback] of compose.matchAll(/(?<!\$)\$\{(\w+)(:-[^}]*)?\}/g))
       assert.ok(fallback !== undefined || env.includes(name + '='), app.id + ' ' + name);
     for (const s of app.secrets || [])
       assert.match(env, new RegExp('^' + s + '=[A-Za-z0-9]{32}$', 'm'));
@@ -28,4 +31,13 @@ test('parameters cannot add lines or other settings', () => {
 test('generated passwords do not repeat', () => {
   const made = Array.from({ length: 200 }, () => secret());
   assert.equal(new Set(made).size, 200);
+});
+test('two applications do not propose the same port', () => {
+  assert.equal(new Set(apps.map((a) => a.port!.value)).size, apps.length);
+});
+test('applications are found by name, use and group', () => {
+  for (const [id] of groups) assert.ok(findApps('', id).length, id);
+  assert.ok(findApps('musica', '').some((a) => a.id === 'navidrome'));
+  assert.ok(findApps('base datos', 'data').some((a) => a.id === 'postgres'));
+  assert.equal(findApps('nothing like this', '').length, 0);
 });

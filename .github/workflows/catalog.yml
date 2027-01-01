@@ -1,0 +1,46 @@
+# Installs every application of the catalog and waits until it answers: when one
+# changes its image or its settings, this tells before a user does.
+name: Catalog
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 1 * *"
+  push:
+    branches: [main, catalog]
+    paths: [web/src/catalog-*.ts, scripts/catalog-check.ts, .github/workflows/catalog.yml]
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0"
+          package-manager-cache: false
+      - id: list
+        run: echo "apps=$(node --experimental-strip-types scripts/catalog-check.ts list)" >>"$GITHUB_OUTPUT"
+  app:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.list.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0"
+          package-manager-cache: false
+      - run: node --experimental-strip-types scripts/catalog-check.ts "$APP"
+        env:
+          APP: ${{ matrix.app }}

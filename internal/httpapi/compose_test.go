@@ -102,16 +102,20 @@ func TestImports(t *testing.T) {
 	} {
 		f.call("POST", url, body, want)
 	}
-	f.call("POST", url, `{"name":"a","compose":"services: {}\r\n","env":"PASSWORD=SECRET","confirm":true}`, 200)
+	f.call("POST", url, `{"name":"a","compose":"services: {}\r\n#\n  - ./media:/media\n  - ./a.conf:/x\n  - ../out:/y\n","env":"PASSWORD=SECRET","confirm":true}`, 200)
 	r := tar.NewReader(f.remote.created)
 	h, _ := r.Next()
+	if h.Name != "media/" || h.Typeflag != tar.TypeDir {
+		t.Fatal("the folder to upload files to would belong to root", h)
+	}
+	h, _ = r.Next()
 	if h.Name != ".env" || h.Mode != 0o600 {
 		t.Fatal(h)
 	}
 	if h, _ = r.Next(); h.Name != "compose.yaml" {
 		t.Fatal(h)
 	}
-	if b, _ := io.ReadAll(r); string(b) != "services: {}\n" {
+	if b, _ := io.ReadAll(r); !strings.HasPrefix(string(b), "services: {}\n") {
 		t.Fatalf("%q", b)
 	}
 	for _, a := range f.db.audits {

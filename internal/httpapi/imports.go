@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -61,6 +62,10 @@ func importError(w http.ResponseWriter, e error) {
 		remoteError(w, e)
 	}
 }
+
+// ownFolder is a folder of the project that a container uses; a name with a dot
+// may be a file.
+var ownFolder = regexp.MustCompile(`(?m)^\s*-\s*["']?\./([A-Za-z0-9_-]{1,60}):/`)
 
 func (a *API) listImports(w http.ResponseWriter, r *http.Request) {
 	a.withProjects(w, r, 20*time.Second, func(ctx context.Context, s model.Server, key []byte) (any, error) {
@@ -126,7 +131,21 @@ func (a *API) importText(w http.ResponseWriter, r *http.Request) {
 		if b.Env != "" {
 			files[".env"] = strings.ReplaceAll(b.Env, "\r\n", "\n")
 		}
-		a.create(w, r, b.Name, 30*time.Second, remote.PackFiles(files))
+		a.create(w, r, b.Name, 30*time.Second, func(out *tar.Writer) error {
+			// Docker would make these folders as root, and then nobody could
+			// upload anything to them.
+			made := map[string]bool{}
+			for _, m := range ownFolder.FindAllStringSubmatch(files["compose.yaml"], 40) {
+				if made[m[1]] {
+					continue
+				}
+				made[m[1]] = true
+				if e := out.WriteHeader(&tar.Header{Name: m[1] + "/", Mode: 0o755, Typeflag: tar.TypeDir, ModTime: time.Now()}); e != nil {
+					return e
+				}
+			}
+			return remote.PackFiles(files)(out)
+		})
 		return
 	}
 	address, e := remote.GitAddress(b.URL, b.Private)
