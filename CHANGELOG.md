@@ -3,6 +3,20 @@
 The project follows Semantic Versioning. Development previews must not be
 mistaken for validated production releases.
 
+## [0.2.0-alpha.35] — 2027-01-01 (several domains)
+
+### Added
+- **Domains → My domains** shows at once every domain of every Cloudflare account, and what each one
+  shows in each server. Also the ones that are not in a connected account.
+- A project is published with several names in one step, of the same or of different domains. Each
+  one shows the same page, or leads to the first one, as `www` usually does.
+- Moving Kumo to a domain suggests the ones that you have.
+
+### Fixed
+- Moving Kumo to a domain makes the DNS record before the web proxy, which asked for the certificate
+  too early and showed an error of HTTPS for some minutes.
+- The records of a domain could be looked at with another domain chosen.
+
 ## [0.2.0-alpha.34] — 2027-01-01 (Kumo with a domain)
 
 ### Added

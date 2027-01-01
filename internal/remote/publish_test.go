@@ -64,6 +64,19 @@ func TestSiteBlocks(t *testing.T) {
 	}
 }
 
+func TestRedirects(t *testing.T) {
+	for _, kind := range []string{model.ProxyCaddy, model.ProxyNginx} {
+		text := addSite(addSite("", caddyBlock("example.com", "app:80", "app:80", false)), redirectBlock(kind, "www.example.com", "example.com"))
+		s := kumoSites(text)
+		if len(s) != 2 || s[0].Redirect != "" || s[1].Host != "www.example.com" || s[1].Redirect != "example.com" {
+			t.Fatal(kind, s)
+		}
+		if rest, ok := withoutSite(text, "www.example.com"); !ok || strings.Contains(rest, "www") {
+			t.Fatal(rest)
+		}
+	}
+}
+
 func TestUpstream(t *testing.T) {
 	net := func(c *proxyContainer, name, gateway string) {
 		if c.NetworkSettings.Networks == nil {

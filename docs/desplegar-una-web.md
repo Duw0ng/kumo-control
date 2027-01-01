@@ -34,7 +34,12 @@ En **Dominios → Publicar**:
 1. La primera vez, si nadie atiende los puertos 80 y 443, toca **Instalar el proxy de Kumo**. Si ya
    tienes Caddy o nginx, Kumo usa ese y no toca tus otras páginas.
 2. En **Qué publicar**, elige el proyecto. Escribe el subdominio, por ejemplo `tienda`.
-3. Lee lo que va a cambiar y toca **Publicar**. Después, **Comprobar**.
+3. ¿Más nombres, como `www` u otro dominio? Toca **Agregar otro nombre o dominio**. Cada uno puede
+   mostrar la misma página o llevar al primero.
+4. Lee lo que va a cambiar y toca **Publicar**. Después, **Comprobar**.
+
+En **Mis dominios** ves todos juntos. Para sumar otro de la misma cuenta de Cloudflare, edita su token y
+elígelo en *Zone Resources*. Para otra cuenta, agrega su propio token.
 
 Los puertos 80 y 443 tienen que estar abiertos en el servidor **y** en el panel del proveedor.
 

@@ -31,6 +31,8 @@ type Site struct {
 	Host   string `json:"host"`
 	Target string `json:"target"`
 	TLS    bool   `json:"tls"`
+	// Redirect is the other name where this one sends its visits.
+	Redirect string `json:"redirect,omitempty"`
 }
 
 // SiteRequest publishes a container's port, or a port of the server.
@@ -38,7 +40,8 @@ type SiteRequest struct {
 	Host      string `json:"host"`
 	Container string `json:"container"`
 	Port      int    `json:"port"`
-	TLS       bool   `json:"tls"` // the program itself speaks HTTPS
+	TLS       bool   `json:"tls"`      // the program itself speaks HTTPS
+	Redirect  string `json:"redirect"` // instead of a program: a name already published
 }
 
 type SiteResult struct {

@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const win = process.platform === 'win32';
 const exe = win ? '.exe' : '';
-const KUMO_VERSION = '0.2.0-alpha.34'; // la que vino con este archivo
+const KUMO_VERSION = '0.2.0-alpha.35'; // la que vino con este archivo
 const PG_VERSION = '16.13.0-beta.17';
 const PG_INTEGRITY = {
   '@embedded-postgres/windows-x64': 'sha512-jLDV9O5KmoZbv4HyF/UdbJZrnYJTdWSpGxP0RsTxV46PBNN5Yi1DbfFIrVEqgx3uMK0YUgo4g9LpGKq2AX9YpA==',

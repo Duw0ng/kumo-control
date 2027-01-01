@@ -253,6 +253,14 @@ const messages: Record<string, [string, string]> = {
     'That container is not running or does not have that port.',
     'Ese contenedor no está corriendo o no tiene ese puerto.',
   ],
+  site_redirect: [
+    'The other name has to be a page already published in this server, and not send its visits to another.',
+    'El otro nombre tiene que ser una página ya publicada en este servidor, y no llevar a otra.',
+  ],
+  site_used: [
+    'Other names send their visits to this one. Stop publishing them first.',
+    'Otros nombres llevan sus visitas a este. Deja de publicarlos primero.',
+  ],
   site_closed: [
     'The proxy cannot reach that port. Put the project in the same Docker network as the proxy, or open the port in its Compose file (if the proxy is a container, without "127.0.0.1:").',
     'El proxy no llega a ese puerto. Pon el proyecto en la misma red de Docker que el proxy, o abre el puerto en su Compose (si el proxy es un contenedor, sin "127.0.0.1:").',

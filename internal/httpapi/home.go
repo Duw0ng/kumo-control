@@ -372,7 +372,15 @@ func (a *API) putHome(ctx context.Context, job string, s model.Server, key []byt
 	}
 	// The data goes the first time, and also when this one was in use since.
 	again := a.replaces(s.ID)
-	done, started, e := a.remote.InstallHome(ctx, s, key, want, again, a.homeFiles(s), send, out)
+	files := a.homeFiles(s)
+	done, started, e := a.remote.InstallHome(ctx, s, key, want, again, func(arch string) (model.HomeFiles, error) {
+		// Asked once the server was accepted, and long before the proxy asks for
+		// a certificate: if the name did not exist by then, it would wait.
+		if want.Mode == model.HomeDomain {
+			a.pointHome(ctx, s, want.Host, out)
+		}
+		return files(arch)
+	}, send, out)
 	if !started {
 		return "", e
 	}
@@ -382,9 +390,6 @@ func (a *API) putHome(ctx context.Context, job string, s model.Server, key []byt
 	}
 	if e != nil {
 		return "home_site", e
-	}
-	if done.Mode == model.HomeDomain {
-		a.pointHome(ctx, s, done.Host, out)
 	}
 	return "home_done", nil
 }

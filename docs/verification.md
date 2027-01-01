@@ -518,3 +518,15 @@ Second external review. Its four findings about recovery were confirmed in the c
 | Publishing a project that only listens in 127.0.0.1, in a browser | PASS, until the page answers |
 | `go vet`, `go test -race ./...`, types, format, 65 tests of the panel | PASS |
 | A domain of Let's Encrypt for Kumo itself | NOT RUN |
+
+## v0.2.0-alpha.35 (2027-01-01)
+
+| Check | Result |
+|---|---|
+| Kumo moved to a domain with Let's Encrypt, in the server of the maintainer, with alpha.34 | PASS, by the maintainer; HTTPS failed in the first minutes, which this version corrects |
+| One project with four names of three domains, in a browser, through a real Caddy | PASS, with a local certificate and a simulated Cloudflare: two show the page, two lead to it with the path |
+| The block that leads to another name, in a real nginx | PASS, without its certificate |
+| The new order, DNS before the proxy, with a real Cloudflare | NOT RUN |
+| 50 servers watched at once over SSH (one machine with 50 addresses) | PASS: 29 MB of memory and 0.3 % of a processor for Kumo |
+| The same with 756,000 samples, a week of each: history of 7 days, 20 requests at once | PASS: half in less than 0.22 s |
+| `go vet`, `go test -race ./...`, types, format, 66 tests of the panel | PASS |

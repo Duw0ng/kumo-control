@@ -23,6 +23,8 @@ var (
 	ErrSiteTaken     = errors.New("that name is already configured in the proxy")
 	ErrSiteMissing   = errors.New("that site was not published by Kumo")
 	ErrSiteTarget    = errors.New("the container is not running or has no such port")
+	ErrSiteRedirect  = errors.New("the other name is not a page published here")
+	ErrSiteUsed      = errors.New("other names send their visits to this one; remove them first")
 	ErrSiteClosed    = errors.New("the proxy cannot reach that port")
 	ErrProxyReady    = errors.New("Kumo cannot publish with this proxy")
 	ErrProxyChanged  = errors.New("the proxy configuration changed meanwhile")
@@ -291,7 +293,11 @@ func kumoSites(text string) []model.Site {
 	sites := []model.Site{}
 	for _, m := range siteBlock.FindAllStringSubmatch(text, -1) {
 		if m[1] == m[3] && ValidSiteHost(m[1]) {
-			sites = append(sites, model.Site{Host: m[1], Target: cleanReason(m[2]), TLS: strings.Contains(m[0], "tls_insecure_skip_verify") || strings.Contains(m[0], "proxy_pass https://")})
+			to, _ := strings.CutPrefix(m[2], "https://")
+			if to == m[2] || !ValidSiteHost(to) {
+				to = ""
+			}
+			sites = append(sites, model.Site{Host: m[1], Target: cleanReason(m[2]), Redirect: to, TLS: strings.Contains(m[0], "tls_insecure_skip_verify") || strings.Contains(m[0], "proxy_pass https://")})
 		}
 	}
 	return sites
@@ -403,6 +409,15 @@ func caddyBlock(host, label, upstream string, tls bool) string {
 		inner = "\treverse_proxy " + upstream + " {\n\t\ttransport http {\n\t\t\ttls\n\t\t\ttls_insecure_skip_verify\n\t\t}\n\t}\n"
 	}
 	return "# kumo:begin " + host + " -> " + label + "\n" + host + " {\n" + inner + "}\n# kumo:end " + host + "\n"
+}
+
+// redirectBlock sends the visits of a name to another one, keeping the page.
+func redirectBlock(kind, host, to string) string {
+	inner := host + " {\n\tredir https://" + to + "{uri} 308\n}\n"
+	if kind == model.ProxyNginx {
+		inner = "server {\n    listen 80;\n    server_name " + host + ";\n    return 308 https://" + to + "$request_uri;\n}\n"
+	}
+	return "# kumo:begin " + host + " -> https://" + to + "\n" + inner + "# kumo:end " + host + "\n"
 }
 
 func nginxBlock(host, label, upstream string, tls bool) string {
@@ -572,22 +587,36 @@ func (SSH) Publish(ctx context.Context, s model.Server, key []byte, site model.S
 		if covers(p.Others, site.Host) {
 			return ErrSiteTaken
 		}
-		upstream, label, e := p.upstream(site)
-		if e != nil {
-			return e
+		var block string
+		if site.Redirect != "" {
+			// Only to a page that is here: neither a circle nor a chain.
+			if site.Redirect == site.Host || !slices.ContainsFunc(p.Sites, func(x model.Site) bool { return x.Host == site.Redirect && x.Redirect == "" }) ||
+				slices.ContainsFunc(p.Sites, func(x model.Site) bool { return x.Redirect == site.Host }) {
+				return ErrSiteRedirect
+			}
+			out.Upstream, block = "https://"+site.Redirect, redirectBlock(p.Kind, site.Host, site.Redirect)
+		} else {
+			upstream, label, e := p.upstream(site)
+			if e != nil {
+				return e
+			}
+			out.Upstream = upstream
+			out.Reachable = p.reaches(c, upstream)
+			block = nginxBlock(site.Host, label, upstream, site.TLS)
+			if p.Kind == model.ProxyCaddy {
+				block = caddyBlock(site.Host, label, upstream, site.TLS)
+			}
 		}
-		out.Upstream = upstream
-		out.Reachable = p.reaches(c, upstream)
 		if p.Kind == model.ProxyCaddy {
 			out.HTTPS = "automatic"
 			rest, _ := withoutSite(p.text, site.Host)
-			return p.change(ctx, c, p.Config, p.text, addSite(rest, caddyBlock(site.Host, label, upstream, site.TLS)))
+			return p.change(ctx, c, p.Config, p.text, addSite(rest, block))
 		}
 		old, e := p.nginxSite(c, site.Host)
 		if e != nil {
 			return e
 		}
-		if e = p.change(ctx, c, p.nginxFile(site.Host), old, nginxBlock(site.Host, label, upstream, site.TLS)); e != nil {
+		if e = p.change(ctx, c, p.nginxFile(site.Host), old, block); e != nil {
 			return e
 		}
 		out.HTTPS, out.Detail = "unavailable", ""
@@ -637,6 +666,9 @@ func (SSH) Unpublish(ctx context.Context, s model.Server, key []byte, host strin
 	return withProxy(ctx, s, key, func(c *connection, p *proxy) error {
 		if !p.Ready {
 			return ErrProxyReady
+		}
+		if slices.ContainsFunc(p.Sites, func(x model.Site) bool { return x.Redirect == host }) {
+			return ErrSiteUsed
 		}
 		if p.Kind == model.ProxyNginx {
 			old, e := p.nginxSite(c, host)

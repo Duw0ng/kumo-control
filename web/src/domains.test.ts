@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  bySite,
   fullName,
   isPrivate,
   lineDiff,
@@ -88,4 +89,20 @@ test('the comparison shows changes with little context', () => {
     [' 4', ' 5', '-6', '+six', ' 7'],
   );
   assert.equal(lineDiff(a, a).length, 0);
+});
+
+test('each site goes under its own domain', () => {
+  const sites = [
+    'b.example.com',
+    'example.com',
+    'x.sub.example.com',
+    'notexample.com',
+    'a.example.org',
+  ].map((host) => ({ host }));
+  const g = bySite(['example.com', 'sub.example.com', 'example.org'], sites);
+  const names = (z: string) => (g.get(z) || []).map((s) => s.host).join(' ');
+  assert.equal(names('example.com'), 'b.example.com example.com');
+  assert.equal(names('sub.example.com'), 'x.sub.example.com');
+  assert.equal(names('example.org'), 'a.example.org');
+  assert.equal(names(''), 'notexample.com');
 });

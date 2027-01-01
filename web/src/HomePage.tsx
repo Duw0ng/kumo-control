@@ -116,6 +116,16 @@ export function HomePage({
     copies: t.hoCopies,
     cut: t.hoCut,
   };
+  const [hosts, setHosts] = useState<string[]>([]);
+  useEffect(() => {
+    if (mode !== 'domain') return;
+    void (async () => {
+      const found = new Set<string>();
+      for (const a of await api.dnsAccounts().catch(() => []))
+        for (const z of await api.dnsZones(a.id).catch(() => [])) found.add('kumo.' + z.name);
+      setHosts([...found].sort());
+    })();
+  }, [mode]);
   const installed = plan?.installed || null;
   const mine = home && home.server === id ? home : null;
   const factor = plan?.notes.find((n) => n.code === 'factor');
@@ -318,12 +328,18 @@ export function HomePage({
                         {t.hoHost}
                         <input
                           placeholder="kumo.example.com"
+                          list="home-hosts"
                           autoComplete="off"
                           spellCheck={false}
                           value={host}
                           onChange={(e) => setHost(e.target.value.toLowerCase())}
                         />
                       </label>
+                      <datalist id="home-hosts">
+                        {hosts.map((h) => (
+                          <option key={h} value={h} />
+                        ))}
+                      </datalist>
                       {!plan.proxy && <p className="warning-box">⚠ {t.hoProxy}</p>}
                       {factor && (
                         <p className="warning-box">

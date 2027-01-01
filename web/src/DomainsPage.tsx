@@ -3,6 +3,7 @@ import type { Server } from './types';
 import { api } from './api';
 import { formatApiError } from './api-errors';
 import { AskDialog } from './AskDialog';
+import { DomainList } from './DomainList';
 import { PublishPanel } from './PublishPanel';
 import { recordTypes, shortName, type DnsRecord, type DnsZone } from './domains';
 import { copy, type Language } from './i18n';
@@ -46,15 +47,16 @@ export function DomainsPage({
   lang: Language;
 }) {
   const t = copy[lang];
-  const [tab, setTab] = useState<'publish' | 'dns'>('publish');
+  const [tab, setTab] = useState<'all' | 'publish' | 'dns'>('all');
   const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
   const [places, setPlaces] = useState<Place[]>([]);
   const [chosen, setChosen] = useState('');
-  const [records, setRecords] = useState<DnsRecord[] | null>(null);
+  const [book, setBook] = useState<Record<string, DnsRecord[]>>({}); // by domain
   const [search, setSearch] = useState('');
   const [ask, setAsk] = useState<Ask | null>(null);
   const [error, setError] = useState('');
   const place = places.find((p) => p.zone.id === chosen);
+  const records = book[chosen] || null;
 
   const load = useCallback(async () => {
     if (demo) return;
@@ -65,10 +67,12 @@ export function DomainsPage({
       let failure = '';
       for (const a of list)
         try {
-          for (const zone of await api.dnsZones(a.id)) found.push({ account: a.id, zone });
+          for (const zone of await api.dnsZones(a.id))
+            if (!found.some((p) => p.zone.id === zone.id)) found.push({ account: a.id, zone });
         } catch (e) {
           failure = a.name + ': ' + formatApiError(e, lang);
         }
+      found.sort((a, b) => a.zone.name.localeCompare(b.zone.name));
       setPlaces(found);
       setError(failure);
       setChosen((c) => (found.some((p) => p.zone.id === c) ? c : found[0]?.zone.id || ''));
@@ -78,20 +82,23 @@ export function DomainsPage({
   }, [demo, lang]);
   useEffect(() => void load(), [load]);
 
-  const loadRecords = useCallback(async () => {
-    if (!place) return setRecords(null);
-    try {
-      setRecords(await api.dnsRecords(place.account, place.zone.id));
-      setError('');
-    } catch (e) {
-      setRecords(null);
-      setError(formatApiError(e, lang));
-    }
-  }, [place?.account, place?.zone.id, lang]);
-  useEffect(() => {
-    setRecords(null);
-    void loadRecords();
-  }, [loadRecords]);
+  const loadZone = useCallback(
+    async (id: string) => {
+      const p = places.find((x) => x.zone.id === id);
+      if (!p) return;
+      try {
+        const list = await api.dnsRecords(p.account, id);
+        setBook((b) => ({ ...b, [id]: list }));
+        setError('');
+      } catch (e) {
+        setBook(({ [id]: _, ...rest }) => rest);
+        setError(p.zone.name + ': ' + formatApiError(e, lang));
+      }
+    },
+    [places, lang],
+  );
+  const loadRecords = useCallback(() => loadZone(chosen), [loadZone, chosen]);
+  useEffect(() => void loadRecords(), [loadRecords]);
 
   // Runs a change and returns the message to show inside the dialog.
   const attempt = async (work: () => Promise<unknown>, after: () => Promise<void>) => {
@@ -159,6 +166,13 @@ export function DomainsPage({
         <>
           <div className="tabs" role="group" aria-label={t.domains}>
             <button
+              className={'small ' + (tab === 'all' ? 'active' : '')}
+              aria-pressed={tab === 'all'}
+              onClick={() => setTab('all')}
+            >
+              {t.dlTab}
+            </button>
+            <button
               className={'small ' + (tab === 'publish' ? 'active' : '')}
               aria-pressed={tab === 'publish'}
               onClick={() => setTab('publish')}
@@ -173,7 +187,23 @@ export function DomainsPage({
               {t.dnTab}
             </button>
           </div>
-          {tab === 'publish' ? (
+          {tab === 'all' ? (
+            <DomainList
+              servers={servers}
+              places={places}
+              accounts={accounts}
+              onPublish={(id) => {
+                setChosen(id);
+                setTab('publish');
+              }}
+              onRecords={(id) => {
+                setChosen(id);
+                setTab('dns');
+              }}
+              onConnect={() => setAsk({ kind: 'connect' })}
+              lang={lang}
+            />
+          ) : tab === 'publish' ? (
             <PublishPanel
               servers={servers}
               selected={selected}
@@ -184,8 +214,8 @@ export function DomainsPage({
               places={places}
               zone={chosen}
               onZone={setChosen}
-              records={records}
-              onRecords={loadRecords}
+              book={book}
+              onRecords={loadZone}
               onConnect={() => setAsk({ kind: 'connect' })}
               lang={lang}
             />
@@ -205,6 +235,12 @@ export function DomainsPage({
                   {accounts.map((a) => (
                     <li key={a.id}>
                       <strong>{a.name}</strong>
+                      <span className="muted tiny">
+                        {places
+                          .filter((p) => p.account === a.id)
+                          .map((p) => p.zone.name)
+                          .join(', ')}
+                      </span>
                       <button
                         className="secondary small"
                         onClick={() => setAsk({ kind: 'disconnect', account: a.id, name: a.name })}

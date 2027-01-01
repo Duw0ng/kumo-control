@@ -34,7 +34,12 @@ In **Domains → Publish**:
 1. The first time, if nobody uses ports 80 and 443, install the proxy of Kumo. If you already have
    Caddy or nginx, Kumo uses it and does not touch your other pages.
 2. Choose the project and write the subdomain.
-3. Read what will change and press **Publish**. Then, **Check**.
+3. More names, like `www` or another domain? Add them there. Each one can show the same page or lead
+   to the first one.
+4. Read what will change and press **Publish**. Then, **Check**.
+
+**My domains** shows all of them. To add another one of the same Cloudflare account, edit its token and
+choose it in *Zone Resources*. For another account, add its own token.
 
 Ports 80 and 443 must be open in the server **and** in the panel of the provider.
 

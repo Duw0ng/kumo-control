@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import type { Server } from './types';
 import type { Place } from './DomainsPage';
 import { api } from './api';
@@ -20,6 +20,8 @@ import {
 } from './domains';
 import { copy, type Language } from './i18n';
 
+type Extra = { sub: string; zone: string; same: boolean };
+
 export function PublishPanel({
   servers,
   selected,
@@ -30,7 +32,7 @@ export function PublishPanel({
   places,
   zone,
   onZone,
-  records,
+  book,
   onRecords,
   onConnect,
   lang,
@@ -44,8 +46,8 @@ export function PublishPanel({
   places: Place[];
   zone: string;
   onZone: (id: string) => void;
-  records: DnsRecord[] | null;
-  onRecords: () => Promise<void>;
+  book: Record<string, DnsRecord[]>; // records of each domain
+  onRecords: (zone: string) => Promise<void>;
   onConnect: () => void;
   lang: Language;
 }) {
@@ -57,17 +59,18 @@ export function PublishPanel({
   const [target, setTarget] = useState('');
   const [port, setPort] = useState('');
   const [sub, setSub] = useState('');
+  const [extra, setExtra] = useState<Extra[]>([]); // other names of the same page
   const [address, setAddress] = useState('');
   const [secure, setSecure] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ host: string; site: SiteResult; dns: boolean } | null>(
+  const [result, setResult] = useState<{ host: string; site: SiteResult; names: string[] } | null>(
     null,
   );
   const [checks, setChecks] = useState<Record<string, SiteCheck | 'busy'>>({});
   const [removing, setRemoving] = useState('');
-  const [joining, setJoining] = useState<Site | null>(null);
-  const pending = useRef<Site | null>(null); // published again when its plan closes
+  const [joining, setJoining] = useState<Site[] | null>(null);
+  const pending = useRef<Site[] | null>(null); // published again when its plan closes
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -99,15 +102,38 @@ export function PublishPanel({
   }, [selected]);
   useEffect(() => void load(), [load, round]);
 
-  const place = places.find((p) => p.zone.id === zone);
-  const host = sub.trim() ? fullName(sub, place?.zone.name || '') : '';
+  // What one name needs. Without a domain of the accounts it is written whole.
+  const look = (sub: string, zone: string) => {
+    const place = places.find((p) => p.zone.id === zone);
+    const host = sub.trim() ? fullName(sub, place?.zone.name || '') : '';
+    const records = place && book[place.zone.id];
+    return {
+      host,
+      place,
+      waiting: !!place && !records,
+      state: records && host && isAddress(address) ? nameState(records, host, address) : null,
+      taken: !!host && !!proxy?.others.includes(host),
+      already: proxy?.sites.find((s) => s.host === host),
+    };
+  };
+  const [loose, setLoose] = useState(false); // the main name is of no account
+  const main = look(sub, loose ? '' : zone);
+  const names = [main, ...extra.map((x) => look(x.sub, x.zone))];
+  const host = main.host;
+  const needed = names.flatMap((n) => (n.waiting ? [n.place!.zone.id] : [])).join();
+  useEffect(() => {
+    for (const id of new Set(needed.split(',').filter(Boolean))) void onRecords(id);
+  }, [needed]);
   const [container, inside] = target.split('|');
   const number = container === undefined || target === ':' ? Number(port) : Number(inside);
-  const valid = !!host && !!target && number > 0 && number < 65536;
-  const state =
-    place && records && host && isAddress(address) ? nameState(records, host, address) : null;
-  const taken = !!host && !!proxy?.others.includes(host);
-  const already = proxy?.sites.find((s) => s.host === host);
+  const valid =
+    !!target &&
+    number > 0 &&
+    number < 65536 &&
+    names.every(
+      (n) => n.host && !n.taken && n.state?.state !== 'elsewhere' && (!n.place || n.state),
+    ) &&
+    new Set(names.map((n) => n.host)).size === names.length;
 
   // The certificate arrives some seconds later: look a few times.
   const check = async (name: string, times = 1) => {
@@ -132,69 +158,84 @@ export function PublishPanel({
       if (!alive.current) return;
     }
   };
+  const request = (s: Site) => {
+    const cut = s.target.lastIndexOf(':');
+    return {
+      host: s.host,
+      container: s.redirect ? '' : s.target.slice(0, cut),
+      port: s.redirect ? 0 : Number(s.target.slice(cut + 1)),
+      tls: s.tls,
+      redirect: s.redirect || '',
+    };
+  };
   const publish = async () => {
     setError('');
     setResult(null);
-    let created = false;
-    const made: Site = {
-      host,
-      target: (target === ':' ? '' : container) + ':' + number,
+    const at = (target === ':' ? '' : container) + ':' + number;
+    const made: Site[] = names.map((n, i) => ({
+      host: n.host,
+      target: at,
       tls: secure,
-    };
+      redirect: i && !extra[i - 1]!.same ? host : undefined,
+    }));
+    let created = false;
     try {
-      if (state?.state === 'missing' && place) {
-        setBusy(t.pbBusyDns);
-        await api.createRecord(place.account, place.zone.id, {
-          id: '',
-          type: address.includes(':') ? 'AAAA' : 'A',
-          name: host,
-          content: address,
-          ttl: 1,
-          priority: 0,
-          proxied: false,
-          comment: 'Kumo',
-          revision: '',
-        });
-        created = true;
-        await onRecords();
-      }
-      setBusy(t.pbBusyProxy);
-      const site = await api.publish(selected, {
-        host,
-        container: target === ':' ? '' : container || '',
-        port: number,
-        tls: secure,
-      });
-      setResult({ host, site, dns: created });
+      // First every record: the certificates are asked for as soon as each name
+      // is published, and need it to exist.
+      for (const n of names)
+        if (n.state?.state === 'missing' && n.place) {
+          setBusy(t.pbBusyDns);
+          await api.createRecord(n.place.account, n.place.zone.id, {
+            id: '',
+            type: address.includes(':') ? 'AAAA' : 'A',
+            name: n.host,
+            content: address,
+            ttl: 1,
+            priority: 0,
+            proxied: false,
+            comment: 'Kumo',
+            revision: '',
+          });
+          created = true;
+        }
+      for (const id of new Set(names.flatMap((n) => (n.place ? [n.place.zone.id] : []))))
+        await onRecords(id);
+      await send(made);
       setSub('');
-      await load();
-      setBusy('');
-      // The proxy cannot reach it: offer the solution instead of an error 502.
-      if (site.reachable === false && fixable(made)) setJoining(made);
-      else void check(host, 8);
+      setExtra([]);
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'site_closed' && fixable(made)) setJoining(made);
+      // The proxy cannot reach it: offer the solution instead of an error.
+      if (e instanceof ApiError && e.code === 'site_closed' && fixable(made[0])) setJoining(made);
       else setError(formatApiError(e, lang) + (created ? ' ' + t.pbDnsStays : ''));
     } finally {
       setBusy('');
     }
   };
+  // Publishes the main name and then the others, which may lead to it.
+  const send = async (list: Site[]) => {
+    setBusy(t.pbBusyProxy);
+    const site = await api.publish(selected, request(list[0]!));
+    setResult({ host: list[0]!.host, site, names: [] });
+    try {
+      for (const x of list.slice(1)) {
+        await api.publish(selected, request(x));
+        setResult((r) => r && { ...r, names: [...r.names, x.host] });
+      }
+    } finally {
+      await load();
+      setBusy('');
+    }
+    if (site.reachable === false && fixable(list[0])) setJoining(list);
+    else for (const x of list) void check(x.host, 8);
+  };
   // Same site, new way in: once the project shares the proxy's network.
-  const republish = async (s: Site) => {
-    const cut = s.target.lastIndexOf(':');
+  const republish = async (list: Site[]) => {
     setError('');
     setResult(null);
-    setBusy(t.pbBusyProxy);
     try {
-      const site = await api.publish(selected, {
-        host: s.host,
-        container: s.target.slice(0, cut),
-        port: Number(s.target.slice(cut + 1)),
-        tls: s.tls,
-      });
-      setResult({ host: s.host, site, dns: false });
-      await load();
-      void check(s.host, 8);
+      await send(list);
+      setSub('');
+      setExtra([]);
     } catch (e) {
       setError(formatApiError(e, lang));
     } finally {
@@ -208,7 +249,12 @@ export function PublishPanel({
     void republish(s);
   }, [round]);
   const fixable = (s: Site | undefined) =>
-    !!s && !!proxy?.ready && proxy.container && !proxy.own && !s.target.startsWith(':');
+    !!s &&
+    !!proxy?.ready &&
+    proxy.container &&
+    !proxy.own &&
+    !s.redirect &&
+    !s.target.startsWith(':');
   const install = async () => {
     setError('');
     setBusy(t.loading);
@@ -249,13 +295,69 @@ export function PublishPanel({
         ⚠ {why[c.error || ''] || c.error}
         {c.addresses.length > 0 && <span className="mono"> {c.addresses.join(', ')}</span>}{' '}
         {c.error === 'http' && fixable(site) && (
-          <button className="primary small" onClick={() => setJoining(site)}>
+          <button className="primary small" onClick={() => setJoining([site])}>
             {t.pbJoin}
           </button>
         )}
       </p>
     );
   };
+  const zones = (value: string, onPick: (id: string) => void) => (
+    <label>
+      {t.dnZone}
+      <select value={value} onChange={(e) => onPick(e.target.value)}>
+        {places.map((p) => (
+          <option key={p.zone.id} value={p.zone.id}>
+            {p.zone.name}
+          </option>
+        ))}
+        <option value="">{t.pbOtherDomain}</option>
+      </select>
+    </label>
+  );
+  const plan = (n: ReturnType<typeof look>, i: number) => (
+    <>
+      <li>
+        <strong className="mono">https://{n.host}</strong>
+        {i > 0 && (
+          <span className="muted tiny">
+            {extra[i - 1]!.same ? t.pbSame : t.dlGoes + ' ' + host}
+          </span>
+        )}
+      </li>
+      {n.taken ? (
+        <li>⚠ {t.pbTaken}</li>
+      ) : names.findIndex((x) => x.host === n.host) !== i ? (
+        <li>⚠ {t.pbTwice}</li>
+      ) : n.state?.state === 'elsewhere' ? (
+        <li>
+          ⚠ {t.pbElsewhere}{' '}
+          <span className="mono">
+            {n.state.record.type} {n.state.record.content}
+          </span>
+        </li>
+      ) : n.state?.state === 'missing' ? (
+        <li>
+          ＋ {t.pbCreates} <span className="mono">{n.host + ' → ' + address}</span>
+        </li>
+      ) : n.state ? (
+        <li>✓ {n.state.state === 'ready' ? t.pbReady : t.pbWildcard}</li>
+      ) : n.place ? (
+        <li className="muted">{t.loading}</li>
+      ) : (
+        <li>
+          ⚠ {t.pbByHand}{' '}
+          <span className="mono">
+            {n.host} → {address || '…'}
+          </span>{' '}
+          <button type="button" className="small accent-text" onClick={onConnect}>
+            {t.dnConnect}
+          </button>
+        </li>
+      )}
+      {n.already && <li>↻ {t.pbReplaces + ' ' + n.already.target}</li>}
+    </>
+  );
   return (
     <>
       {error && (
@@ -371,28 +473,21 @@ export function PublishPanel({
                     </label>
                   )}
                   <label>
-                    {places.length ? t.pbSub : t.pbName}
+                    {main.place ? t.pbSub : t.pbName}
                     <input
                       required
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder={places.length ? 'app' : 'app.example.com'}
+                      placeholder={main.place ? 'app' : 'app.example.com'}
                       value={sub}
                       onChange={(e) => setSub(e.target.value)}
                     />
                   </label>
-                  {places.length > 0 && (
-                    <label>
-                      {t.dnZone}
-                      <select value={zone} onChange={(e) => onZone(e.target.value)}>
-                        {places.map((p) => (
-                          <option key={p.zone.id} value={p.zone.id}>
-                            {p.zone.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
+                  {places.length > 0 &&
+                    zones(loose ? '' : zone, (id) => {
+                      setLoose(!id);
+                      if (id) onZone(id);
+                    })}
                   <label>
                     {t.pbAddress}
                     <input
@@ -411,54 +506,66 @@ export function PublishPanel({
                   />
                   <span>{t.pbSecure}</span>
                 </label>
-                {host && (
+                {extra.map((x, i) => {
+                  const change = (part: Partial<Extra>) =>
+                    setExtra(extra.map((y, n) => (n === i ? { ...y, ...part } : y)));
+                  return (
+                    <div className="form-grid extra-name" key={i}>
+                      <label>
+                        {t.pbExtra}
+                        <input
+                          required
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder={x.zone ? 'www' : 'www.example.com'}
+                          value={x.sub}
+                          onChange={(e) => change({ sub: e.target.value })}
+                        />
+                      </label>
+                      {places.length > 0 && zones(x.zone, (id) => change({ zone: id }))}
+                      <label>
+                        {t.pbDoes}
+                        <select
+                          value={x.same ? 'same' : 'redirect'}
+                          onChange={(e) => change({ same: e.target.value === 'same' })}
+                        >
+                          <option value="redirect">{t.pbRedirects}</option>
+                          <option value="same">{t.pbSame}</option>
+                        </select>
+                      </label>
+                      <button
+                        type="button"
+                        className="secondary small"
+                        aria-label={t.pbExtraRemove + ' ' + (i + 1)}
+                        onClick={() => setExtra(extra.filter((_, n) => n !== i))}
+                      >
+                        {t.pbExtraRemove}
+                      </button>
+                    </div>
+                  );
+                })}
+                {extra.length < 9 && (
+                  <button
+                    type="button"
+                    className="secondary small extra-add"
+                    onClick={() =>
+                      setExtra([
+                        ...extra,
+                        { sub: extra.length ? '' : 'www', zone: loose ? '' : zone, same: false },
+                      ])
+                    }
+                  >
+                    + {t.pbExtraAdd}
+                  </button>
+                )}
+                {names.some((n) => n.host) && (
                   <ul className="compose-changes publish-plan">
-                    <li>
-                      <strong className="mono">https://{host}</strong>
-                    </li>
-                    {taken ? (
-                      <li>⚠ {t.pbTaken}</li>
-                    ) : state?.state === 'elsewhere' ? (
-                      <li>
-                        ⚠ {t.pbElsewhere}{' '}
-                        <span className="mono">
-                          {state.record.type} {state.record.content}
-                        </span>
-                      </li>
-                    ) : state?.state === 'missing' ? (
-                      <li>
-                        ＋ {t.pbCreates} <span className="mono">{host + ' → ' + address}</span>
-                      </li>
-                    ) : state ? (
-                      <li>✓ {state.state === 'ready' ? t.pbReady : t.pbWildcard}</li>
-                    ) : (
-                      !places.length && (
-                        <li>
-                          ⚠ {t.pbByHand}{' '}
-                          <span className="mono">
-                            {host} → {address || '…'}
-                          </span>{' '}
-                          <button type="button" className="small accent-text" onClick={onConnect}>
-                            {t.dnConnect}
-                          </button>
-                        </li>
-                      )
-                    )}
-                    {already && <li>↻ {t.pbReplaces + ' ' + already.target}</li>}
+                    {names.map((n, i) => n.host && <Fragment key={i}>{plan(n, i)}</Fragment>)}
                   </ul>
                 )}
                 {proxy.https && <p className="muted tiny">{t.pbTerms}</p>}
                 <div className="modal-footer">
-                  <button
-                    className="primary"
-                    disabled={
-                      !valid ||
-                      !!busy ||
-                      taken ||
-                      state?.state === 'elsewhere' ||
-                      (places.length > 0 && !state)
-                    }
-                  >
+                  <button className="primary" disabled={!valid || !!busy}>
                     {busy || t.pbPublish}
                   </button>
                 </div>
@@ -470,6 +577,7 @@ export function PublishPanel({
                     <a href={'https://' + result.host} target="_blank" rel="noreferrer">
                       {result.host}
                     </a>
+                    {result.names.length > 0 && <span>{result.names.join(' · ')}</span>}
                   </p>
                   {result.site.reachable === false && (
                     <p className="warning-box">
@@ -478,7 +586,7 @@ export function PublishPanel({
                         <button
                           className="primary small"
                           onClick={() =>
-                            setJoining(proxy.sites.find((s) => s.host === result.host)!)
+                            setJoining([proxy.sites.find((s) => s.host === result.host)!])
                           }
                         >
                           {t.pbJoin}
@@ -548,12 +656,11 @@ export function PublishPanel({
           action={t.pbJoinAction}
           lang={lang}
           run={async () => {
-            const site = joining;
-            const at = site.target.slice(0, site.target.lastIndexOf(':'));
+            const at = joining[0]!.target.slice(0, joining[0]!.target.lastIndexOf(':'));
             try {
               const { project } = await api.joinProxy(selected, at);
               setJoining(null);
-              pending.current = site;
+              pending.current = joining;
               onRun(selected, project);
             } catch (e) {
               return formatApiError(e, lang);
@@ -562,7 +669,7 @@ export function PublishPanel({
           }}
           onClose={() => setJoining(null)}
         >
-          <p className="mono">{joining.target}</p>
+          <p className="mono">{joining[0]!.target}</p>
           <p>{t.pbJoinHelp}</p>
           <p className="muted tiny">{t.pbJoinHow}</p>
         </AskDialog>

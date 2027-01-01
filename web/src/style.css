@@ -2415,3 +2415,23 @@ a.button:hover {
   align-items: center;
   gap: 10px;
 }
+
+.domain-tools {
+  margin: 12px 0;
+}
+.extra-name {
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  align-items: end;
+  margin-top: 12px;
+}
+.extra-name > button,
+.extra-add {
+  width: auto;
+  justify-self: start;
+}
+.extra-name > button {
+  margin-bottom: 20px;
+}
+.extra-add {
+  margin-top: 12px;
+}

@@ -193,6 +193,10 @@ func ErrorInfo(e error) (code, message string) {
 		return "site_missing", ErrSiteMissing.Error()
 	case errors.Is(e, ErrSiteTarget):
 		return "site_target", ErrSiteTarget.Error()
+	case errors.Is(e, ErrSiteRedirect):
+		return "site_redirect", ErrSiteRedirect.Error()
+	case errors.Is(e, ErrSiteUsed):
+		return "site_used", ErrSiteUsed.Error()
 	case errors.Is(e, ErrSiteClosed):
 		return "site_closed", ErrSiteClosed.Error()
 	case errors.Is(e, ErrProxyReady):

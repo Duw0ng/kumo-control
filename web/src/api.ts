@@ -344,8 +344,10 @@ export const api = {
   proxy: (id: string) => request<ProxyInfo>('/servers/' + id + '/proxy'),
   installProxy: (id: string) =>
     request<Imported>('/servers/' + id + '/proxy', 'POST', { confirm: true }),
-  publish: (id: string, site: { host: string; container: string; port: number; tls: boolean }) =>
-    request<SiteResult>('/servers/' + id + '/sites', 'POST', { ...site, confirm: true }),
+  publish: (
+    id: string,
+    site: { host: string; container: string; port: number; tls: boolean; redirect?: string },
+  ) => request<SiteResult>('/servers/' + id + '/sites', 'POST', { ...site, confirm: true }),
   joinProxy: (id: string, container: string) =>
     request<{ project: string }>('/servers/' + id + '/sites/join', 'POST', {
       container,

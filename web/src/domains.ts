@@ -22,6 +22,7 @@ export interface Site {
   host: string;
   target: string; // container:port, or :port
   tls: boolean;
+  redirect?: string; // the name where it sends its visits
 }
 export interface ProxyInfo {
   kind: 'none' | 'caddy' | 'nginx' | 'other';
@@ -138,6 +139,19 @@ export function targets(containers: Container[]): Target[] {
         out.push({ container: c.name, port: n, open });
       }
     }
+  }
+  return out;
+}
+
+export type PlacedSite = Site & { server: string; own: boolean };
+
+// Each site under the longest domain that holds it; '' for the ones of none.
+export function bySite<T extends { host: string }>(zones: string[], sites: T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  const long = [...zones].sort((a, b) => b.length - a.length);
+  for (const s of [...sites].sort((a, b) => a.host.localeCompare(b.host))) {
+    const zone = long.find((z) => s.host === z || s.host.endsWith('.' + z)) || '';
+    out.set(zone, [...(out.get(zone) || []), s]);
   }
   return out;
 }

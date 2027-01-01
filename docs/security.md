@@ -298,3 +298,7 @@ Reviewed by reading: sessions, second factor, permissions of every route, what e
 ## v0.2.0-alpha.34: Kumo behind a proxy in a container
 
 - With a domain, and a proxy that is a container, Kumo joins the network of the proxy. The other projects of that network can reach its page without the proxy, and say that they come from another address: the limit of attempts by address does not stop them. The second factor, its limit by account, and the accepted origin still apply. The database stays in a network apart.
+
+## v0.2.0-alpha.35: several domains
+
+- A name that leads to another one only leads to a site that Kumo published in the same server, always with HTTPS, and never in a chain. Nobody can write a free address there. The site that receives others cannot be removed before them.
