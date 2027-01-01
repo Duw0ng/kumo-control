@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -184,9 +185,17 @@ func (a *API) updateState() map[string]any {
 				}
 			}
 		}
-		out["available"] = map[string]any{"version": r.Version, "at": r.At, "notes": r.Notes, "page": r.Page, "size": size, "fingerprint": r.Sum}
+		out["available"] = map[string]any{"version": r.Version, "at": r.At, "notes": r.Notes, "page": safePage(r.Page), "size": size, "fingerprint": r.Sum}
 	}
 	return out
+}
+
+// safePage: the address comes from outside the signature, and somebody clicks it.
+func safePage(text string) string {
+	if u, e := url.Parse(text); e == nil && u.Scheme == "https" && u.Host == "github.com" {
+		return text
+	}
+	return ""
 }
 
 func (a *API) lookForUpdate(ctx context.Context) error {

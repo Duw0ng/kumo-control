@@ -1001,6 +1001,7 @@ export const copy = {
     caSearch: 'Search: music, database, notes…',
     caGroup: 'Kind of application',
     caAll: 'All',
+    caOnly: 'not for ARM servers',
     caNone: 'There is nothing like that. Any other image can be installed from the Image tab.',
     caPrepare: 'Prepare project',
     caBack: 'Back to the catalog',
@@ -1388,6 +1389,8 @@ export const copy = {
     hoNewer: 'The one there is newer than this one. Update this one first:',
     hoMemory: 'It has little free memory; Kumo and its database use about 150 MB.',
     hoLock: 'It lacks the program flock (package util-linux), which keeps two installations apart.',
+    hoManagers:
+      'They manage that server without being administrators. From there they could read the keys of Kumo and reach every server. Lower their permission first:',
     hoCron:
       'It has no cron. If the power goes out during an update, Kumo is completed or undone by the next one, not by itself.',
     hoBoot: 'Docker does not start with that server, so Kumo would not either.',
@@ -2621,6 +2624,7 @@ export const copy = {
     caSearch: 'Buscar: música, base de datos, notas…',
     caGroup: 'Tipo de aplicación',
     caAll: 'Todas',
+    caOnly: 'no sirve en servidores ARM',
     caNone: 'No hay nada así. Cualquier otra imagen se instala desde la pestaña Imagen.',
     caPrepare: 'Preparar proyecto',
     caBack: 'Volver al catálogo',
@@ -3013,6 +3017,8 @@ export const copy = {
     hoMemory: 'Tiene poca memoria libre; Kumo y su base usan unos 150 MB.',
     hoLock:
       'Le falta el programa flock (paquete util-linux), que evita dos instalaciones a la vez.',
+    hoManagers:
+      'Administran ese servidor sin ser administradores de Kumo. Desde ahí podrían leer las claves de Kumo y llegar a todos los servidores. Bájales el permiso primero:',
     hoCron:
       'No tiene cron. Si se corta la luz durante una actualización, la completa o la deshace la próxima, no el servidor solo.',
     hoBoot: 'Docker no arranca con ese servidor, así que Kumo tampoco.',

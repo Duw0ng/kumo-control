@@ -22,6 +22,7 @@ export interface App {
   about: Text;
   license: string;
   memory: number; // MB it needs to work comfortably
+  only?: 'amd64'; // has no image for ARM
   port?: { inside: number; value: number; open?: boolean; https?: boolean };
   secrets?: string[]; // generated here and kept in .env
   params?: Param[];
@@ -164,7 +165,7 @@ volumes:
       'Automatiza tareas uniendo unos servicios con otros.',
     ],
     license: 'Sustainable Use License',
-    memory: 512,
+    memory: 1024,
     port: { inside: 5678, value: 5678 },
     params: [address, zone],
     first: [

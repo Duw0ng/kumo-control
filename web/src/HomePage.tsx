@@ -111,6 +111,7 @@ export function HomePage({
     memory: t.hoMemory,
     boot: t.hoBoot,
     cron: t.hoCron,
+    managers: t.hoManagers,
     near: t.hoNear,
     copies: t.hoCopies,
     cut: t.hoCut,

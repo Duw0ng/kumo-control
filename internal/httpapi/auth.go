@@ -28,6 +28,7 @@ type loginAttempt struct {
 	failures           int
 	last, blockedUntil time.Time
 	denialAudited      bool // one audit row per blocked window, not per request
+	trying             int  // being checked now
 }
 type auth struct {
 	mu       sync.Mutex
@@ -208,6 +209,37 @@ func (a *auth) blocked(w http.ResponseWriter, key string) (first, yes bool) {
 	}
 	return
 }
+
+// maxTrying keeps anybody from sending many guesses at once, before the first
+// one is counted.
+const maxTrying = 4
+
+func (a *auth) start(w http.ResponseWriter, key string) (done func(), ok bool) {
+	a.mu.Lock()
+	entry := a.attempts[key]
+	if ok = entry.trying < maxTrying; ok {
+		entry.trying++
+		entry.last = a.now()
+		a.attempts[key] = entry
+	}
+	a.mu.Unlock()
+	if !ok {
+		w.Header().Set("Retry-After", "1")
+		failCode(w, 429, "login_rate_limited", "Too many login attempts from this address")
+		return nil, false
+	}
+	return func() {
+		a.mu.Lock()
+		if entry, exists := a.attempts[key]; exists && entry.trying > 0 {
+			if entry.trying--; entry.trying == 0 && entry.failures == 0 {
+				delete(a.attempts, key)
+			} else {
+				a.attempts[key] = entry
+			}
+		}
+		a.mu.Unlock()
+	}, true
+}
 func (a *auth) failed(key string) {
 	a.mu.Lock()
 	a.rememberFailure(key, a.now())
@@ -215,7 +247,11 @@ func (a *auth) failed(key string) {
 }
 func (a *auth) forgive(key string) {
 	a.mu.Lock()
-	delete(a.attempts, key)
+	if trying := a.attempts[key].trying; trying > 0 {
+		a.attempts[key] = loginAttempt{last: a.now(), trying: trying}
+	} else {
+		delete(a.attempts, key)
+	}
 	a.mu.Unlock()
 }
 
@@ -279,6 +315,11 @@ func (a *auth) login(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	done, ok := a.start(w, key)
+	if !ok {
+		return
+	}
+	defer done()
 	name := strings.ToLower(strings.TrimSpace(body.Username))
 	if name == "" {
 		name = model.OwnerName
@@ -302,15 +343,23 @@ func (a *auth) login(w http.ResponseWriter, r *http.Request) {
 			failCode(w, 401, "second_factor_required", "Enter the code of your authenticator application")
 			return
 		}
+		// Also by account: whoever has the password could guess from many
+		// addresses. Without the password nobody gets here to lock it.
+		account := "code " + u.ID
+		if _, yes := a.blocked(w, account); yes {
+			return
+		}
 		ok, e := a.second(r.Context(), u, body.Code)
 		if e != nil {
 			failCode(w, 503, "database_unavailable", "Could not check the code")
 			return
 		}
 		if !ok {
+			a.failed(account)
 			reject("invalid_code", "Wrong or already used code")
 			return
 		}
+		a.forgive(account)
 	}
 	a.forgive(key)
 	token, e := security.RandomID()
@@ -367,6 +416,11 @@ func (a *auth) reauthenticate(w http.ResponseWriter, r *http.Request, password s
 	if _, yes := a.blocked(w, key); yes {
 		return false
 	}
+	done, ok := a.start(w, key)
+	if !ok {
+		return false
+	}
+	defer done()
 	u := who(r.Context())
 	if !a.matches(u, password) {
 		a.failed(key)

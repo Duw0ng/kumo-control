@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -383,6 +384,12 @@ var errControl = errors.New("control disabled")
 
 // checkSite visits a name from here, through a public DNS server, the way any
 // visitor would.
+// outside tells whether an address is of the Internet.
+func outside(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !netip.MustParsePrefix("100.64.0.0/10").Contains(ip)
+}
+
 func (a *API) checkSite(w http.ResponseWriter, r *http.Request) {
 	if !who(r.Context()).Manages() { // it makes Kumo visit the address
 		failCode(w, 403, "level_required", "Your account may not do this")
@@ -401,6 +408,13 @@ func (a *API) checkSite(w http.ResponseWriter, r *http.Request) {
 	}
 	if out.Addresses = list; len(list) == 0 {
 		out.Error = "dns"
+		respond(w, 200, out)
+		return
+	}
+	// The name may be of whoever asks: it must not be used to look around the
+	// network where Kumo lives.
+	if ip, e := netip.ParseAddr(list[0]); !who(r.Context()).Admin && (e != nil || !outside(ip)) {
+		out.Error = "connection"
 		respond(w, 200, out)
 		return
 	}

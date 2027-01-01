@@ -94,6 +94,7 @@ export function CatalogPanel({
               <small className="muted">
                 {t.caMemory} {a.memory >= 1024 ? a.memory / 1024 + ' GB' : a.memory + ' MB'} ·{' '}
                 {a.license}
+                {a.only && ' · ' + t.caOnly}
               </small>
             </button>
           ))}

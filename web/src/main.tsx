@@ -1252,7 +1252,7 @@ function App() {
               className={'nav-item ' + (page === 'home' ? 'active' : '')}
               onClick={() => choose('home')}
             >
-              <span>⏻</span>
+              <span>⌂</span>
               {t.home}
             </button>
           )}

@@ -268,6 +268,12 @@ func (a *API) readUser(w http.ResponseWriter, r *http.Request, b *userForm, befo
 			return false
 		}
 	}
+	// Who manages that server can read the keys of Kumo itself, and with them
+	// reach all the others: it would be an administrator without saying so.
+	if home := a.homeID(); home != "" && !b.Admin && model.ParseLevel(b.Grants[home]) == model.LevelManage {
+		failCode(w, 400, "home_grant", "Kumo lives in that server: managing it gives access to every server")
+		return false
+	}
 	if b.Admin {
 		b.Grants = nil // already reaches everything
 	}

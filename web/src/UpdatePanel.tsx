@@ -111,7 +111,11 @@ export function UpdatePanel({
                 {t.upFound} v{found.version}
               </h3>
               <p className="muted tiny">
-                {date(found.at)} · {formatBytes(found.size)} ·{' '}
+                {new Date(found.at).toLocaleDateString(lang === 'es' ? 'es-419' : 'en-GB', {
+                  dateStyle: 'medium',
+                  timeZone: 'UTC',
+                })}{' '}
+                · {formatBytes(found.size)} ·{' '}
                 <a href={found.page} target="_blank" rel="noreferrer noopener">
                   GitHub ↗
                 </a>

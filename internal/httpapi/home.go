@@ -111,6 +111,29 @@ func (a *API) homeState() *model.Home {
 	return &s
 }
 
+// homeID is the server where a Kumo with these data lives, or empty.
+func (a *API) homeID() string {
+	if a.update.Server != "" {
+		return a.update.Server
+	}
+	if now := a.homeState(); now != nil {
+		return now.Server
+	}
+	return ""
+}
+
+// managersOf are the accounts that manage a server without being administrators.
+func (a *API) managersOf(ctx context.Context, server string) ([]string, error) {
+	list, e := a.db.Users(ctx)
+	out := []string{}
+	for _, u := range list {
+		if !u.Admin && u.Level(server) == model.LevelManage {
+			out = append(out, u.Name)
+		}
+	}
+	return out, e
+}
+
 func (a *API) keepHome(ctx context.Context, s *model.Home) error {
 	var raw []byte
 	if s != nil {
@@ -247,6 +270,11 @@ func (a *API) homePlan(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(names) > 0 {
 			p.Notes = append(p.Notes, model.MoveNote{Code: "factor", Detail: strings.Join(names, ", ")})
+		}
+		if names, e = a.managersOf(ctx, s.ID); e != nil {
+			return nil, e
+		} else if len(names) > 0 {
+			p.Notes = append(p.Notes, model.MoveNote{Code: "managers", Detail: strings.Join(names, ", ")})
 		}
 		list, e := a.db.List(ctx)
 		if e != nil {

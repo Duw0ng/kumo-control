@@ -576,6 +576,10 @@ const messages: Record<string, [string, string]> = {
     'Kumo already lives in another server. Use this one again first.',
     'Kumo ya vive en otro servidor. Antes vuelve a usar este.',
   ],
+  home_grant: [
+    'Kumo lives in that server: whoever manages it can read its keys and reach every server. Give a lower permission, or make that person an administrator.',
+    'Kumo vive en ese servidor: quien lo administra puede leer sus claves y llegar a todos los servidores. Dale un permiso menor, o hazlo administrador.',
+  ],
   home_factor: [
     'Every administrator needs the second factor before putting Kumo on the Internet.',
     'Todos los administradores necesitan el segundo factor antes de poner Kumo en Internet.',

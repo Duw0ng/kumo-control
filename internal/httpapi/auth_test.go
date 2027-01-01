@@ -167,3 +167,51 @@ func TestTrustedProxyIP(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// Whoever has the password cannot guess the code from many addresses, and many
+// guesses at once do not pass before the first one is counted.
+func TestGuessesAreCounted(t *testing.T) {
+	a := &auth{attempts: map[string]loginAttempt{}, now: time.Now}
+	w := httptest.NewRecorder
+	done := []func(){}
+	for range maxTrying {
+		d, ok := a.start(w(), "ip")
+		if !ok {
+			t.Fatal("refused too early")
+		}
+		done = append(done, d)
+	}
+	if _, ok := a.start(w(), "ip"); ok {
+		t.Fatal("any number of guesses at once")
+	}
+	a.failed("ip")
+	a.forgive("ip") // one of them was right: the others are still being checked
+	for _, d := range done {
+		d()
+	}
+	if _, ok := a.start(w(), "ip"); !ok || len(a.attempts) != 1 {
+		t.Fatal("somebody never left")
+	}
+	for range 5 {
+		a.failed("code user")
+	}
+	if _, yes := a.blocked(w(), "code user"); !yes {
+		t.Fatal("the account is not protected")
+	}
+}
+
+func TestOutside(t *testing.T) {
+	for ip, want := range map[string]bool{"1.1.1.1": true, "2606:4700::1111": true, "127.0.0.1": false, "10.0.0.1": false, "192.168.1.1": false, "169.254.169.254": false, "100.64.0.1": false, "::1": false, "fd00::1": false, "::ffff:127.0.0.1": false, "0.0.0.0": false} {
+		if outside(netip.MustParseAddr(ip)) != want {
+			t.Error(ip)
+		}
+	}
+}
+
+func TestSafePage(t *testing.T) {
+	for text, want := range map[string]bool{"https://github.com/a/b/releases/tag/v1": true, "javascript:alert(1)": false, "https://github.com.example.com/": false, "http://github.com/": false} {
+		if (safePage(text) != "") != want {
+			t.Error(text)
+		}
+	}
+}

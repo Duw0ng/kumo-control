@@ -10,6 +10,7 @@ interface Simple {
   env?: Record<string, string>;
   command?: string;
   protocol?: string;
+  user?: string; // when its own user cannot write in a new volume
 }
 function single(x: Simple): string {
   const data = x.data || [];
@@ -20,6 +21,7 @@ function single(x: Simple): string {
     '  app:',
     '    image: ' + x.image,
     '    restart: unless-stopped',
+    ...(x.user ? [`    user: "${x.user}"`] : []),
     ...(x.command ? ['    command: ' + x.command] : []),
     '    ports:',
     `      - "{port}:${x.port}${x.protocol || ''}"`,
@@ -426,7 +428,7 @@ ${postgres('paperless')}volumes:
         'Une, separa, firma y convierte archivos PDF.',
       ],
       'MIT (core)',
-      1024,
+      1536,
       8087,
       open,
       {
@@ -512,7 +514,7 @@ ${postgres('paperless')}volumes:
       'media',
       ['Reader of manga, comics and books.', 'Lector de manga, cómics y libros.'],
       'GPL-3.0',
-      512,
+      768,
       5001,
       upload('books'),
       {
@@ -594,11 +596,11 @@ ${postgres('paperless')}volumes:
       {
         image: 'vikunja/vikunja:latest',
         port: 3456,
+        user: '0:0',
         data: ['/app/vikunja/files'],
         env: {
           VIKUNJA_SERVICE_PUBLICURL: '${ADDRESS:-http://localhost:3456}',
           VIKUNJA_SERVICE_SECRET: '${SECRET}',
-          VIKUNJA_SERVICE_JWTSECRET: '${SECRET}',
           VIKUNJA_DATABASE_PATH: '/app/vikunja/files/vikunja.db',
         },
       },
@@ -742,7 +744,7 @@ ${waitDb}${postgres('miniflux')}volumes:
       'monitor',
       ['Charts from your databases and metrics.', 'Gráficos de tus bases y métricas.'],
       'AGPL-3.0',
-      256,
+      512,
       3005,
       secretIn('admin', 'ADMIN_PASSWORD'),
       {
@@ -859,7 +861,7 @@ ${waitDb}${postgres('miniflux')}volumes:
         'Bases de datos como planillas, al estilo de Airtable.',
       ],
       'Sustainable Use License',
-      512,
+      1024,
       8101,
       register,
       { image: 'nocodb/nocodb:latest', port: 8080, data: ['/usr/app/data'] },
