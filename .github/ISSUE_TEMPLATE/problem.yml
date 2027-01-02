@@ -9,7 +9,7 @@ body:
         Nunca pegues aquí el archivo `.env`, claves, tokens, contraseñas ni direcciones públicas de tus servidores.
   - type: input
     id: version
-    attributes: {label: Version of Kumo / Versión de Kumo, placeholder: 0.2.0-alpha.39}
+    attributes: {label: Version of Kumo / Versión de Kumo, placeholder: 0.2.0-alpha.40}
     validations: {required: true}
   - type: dropdown
     id: where

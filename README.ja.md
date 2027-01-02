@@ -9,7 +9,7 @@ Kumo Control は既存の Linux サーバーに SSH で接続し、メトリク�
 [セキュリティ](docs/security.md) · [API](docs/openapi.yaml) · [変更履歴](CHANGELOG.md)
 (リンク先の文書は英語です)
 
-> **v0.2.0-alpha.39: 開発プレビュー版です。本番環境での利用は保証していません。**
+> **v0.2.0-alpha.40: 開発プレビュー版です。本番環境での利用は保証していません。**
 > サーバー・PostgreSQL・画面のロジックは自動テストで確認し、Docker Compose によるインストールは
 > 変更のたびに GitHub 上で実行しています。実サーバーでの確認範囲は一部です。
 > 詳しくは[検証状況](docs/verification.md)をご覧ください。

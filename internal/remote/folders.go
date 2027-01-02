@@ -302,6 +302,67 @@ func relocate(in io.Reader, roots []string, aside string, out io.Writer) error {
 	}
 }
 
+// eachRoot gives the part of every folder apart, with names that begin in it.
+// Docker refuses to write from the root of a container that is read-only, even
+// when the files belong to one of its volumes.
+func eachRoot(in io.Reader, roots []string, put func(root string, part io.Reader) error) error {
+	r := tar.NewReader(in)
+	h, e := r.Next()
+	for e == nil {
+		i := slices.IndexFunc(roots, func(root string) bool { return within("/"+strings.Trim(h.Name, "/"), root) })
+		if i < 0 {
+			return ErrFolders
+		}
+		root := roots[i]
+		pr, pw := io.Pipe()
+		done := make(chan error, 1)
+		go func() {
+			e := put(root, pr)
+			pr.CloseWithError(io.ErrClosedPipe) // whoever writes does not wait for ever
+			done <- e
+		}()
+		w := tar.NewWriter(pw)
+		var bad error
+		for e == nil && bad == nil && within("/"+strings.Trim(h.Name, "/"), root) {
+			inside := func(name string) string {
+				return "." + strings.TrimPrefix("/"+strings.Trim(name, "/"), root)
+			}
+			if h.Name = inside(h.Name); h.Typeflag == tar.TypeDir {
+				h.Name += "/"
+			}
+			if h.Typeflag == tar.TypeLink {
+				h.Linkname = inside(h.Linkname)
+			}
+			longNames(h)
+			if bad = w.WriteHeader(h); bad == nil {
+				_, bad = io.Copy(w, r)
+			}
+			if bad == nil {
+				h, e = r.Next()
+			}
+		}
+		if bad == nil && e != nil && e != io.EOF {
+			bad = e
+		}
+		if bad == nil {
+			w.Close() // it can be refused once everything was read; done tells
+			pw.Close()
+		} else {
+			pw.CloseWithError(fmt.Errorf("%w", bad)) // see RestoreFolders
+		}
+		if failed := <-done; failed != nil {
+			return failed
+		}
+		if bad != nil {
+			return ErrRestoreHalf
+		}
+	}
+	if e != io.EOF {
+		return ErrRestoreHalf
+	}
+	return nil
+}
+
 // RestoreFolders puts a copy back. With aside it goes to a new folder; without
 // it, it replaces files, which is only allowed while the container is stopped.
 func (SSH) RestoreFolders(ctx context.Context, s model.Server, key []byte, id string, roots []string, aside string, in io.Reader) error {
@@ -331,7 +392,14 @@ func (SSH) RestoreFolders(ctx context.Context, s model.Server, key []byte, id st
 				r.Body.Close()
 			}
 		}
+		var spec struct {
+			HostConfig struct{ ReadonlyRootfs bool }
+		}
+		if e := d.json(ctx, d.api+"/containers/"+id+"/json", &spec); e != nil {
+			return e
+		}
 		pr, pw := io.Pipe()
+		defer pr.Close()
 		go func() {
 			e := relocate(in, roots, aside, pw)
 			if e != nil {
@@ -341,20 +409,25 @@ func (SSH) RestoreFolders(ctx context.Context, s model.Server, key []byte, id st
 			}
 			pw.CloseWithError(e)
 		}()
-		req, e := http.NewRequestWithContext(ctx, http.MethodPut, "http://docker"+d.api+"/containers/"+id+"/archive?path=%2F", pr)
-		if e != nil {
-			return ErrRemote
+		put := func(root string, part io.Reader) error {
+			req, e := http.NewRequestWithContext(ctx, http.MethodPut, "http://docker"+d.api+"/containers/"+id+"/archive?path="+url.QueryEscape(root), part)
+			if e != nil {
+				return ErrRemote
+			}
+			req.Header.Set("Content-Type", "application/x-tar")
+			res, e := d.http.Do(req)
+			if e != nil {
+				return ErrRestoreHalf
+			}
+			defer res.Body.Close()
+			if res.StatusCode != 200 {
+				return ErrRestoreHalf
+			}
+			return nil
 		}
-		req.Header.Set("Content-Type", "application/x-tar")
-		res, e := d.http.Do(req)
-		pr.CloseWithError(io.ErrClosedPipe)
-		if e != nil {
-			return ErrRestoreHalf
+		if spec.HostConfig.ReadonlyRootfs {
+			return eachRoot(pr, roots, put)
 		}
-		defer res.Body.Close()
-		if res.StatusCode != 200 {
-			return ErrRestoreHalf
-		}
-		return nil
+		return put("/", pr) // this way the chosen folders get back their owner too
 	})
 }

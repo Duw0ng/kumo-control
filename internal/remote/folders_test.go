@@ -124,3 +124,45 @@ func TestRepackNoticesACut(t *testing.T) {
 		t.Error(a)
 	}
 }
+
+// A container that is read-only takes files only inside its own volumes.
+func TestEachRoot(t *testing.T) {
+	var b bytes.Buffer
+	w := tar.NewWriter(&b)
+	for _, h := range []*tar.Header{
+		{Name: "a/", Typeflag: tar.TypeDir}, {Name: "a/one", Typeflag: tar.TypeReg, Size: 3},
+		{Name: "a/hard", Linkname: "a/one", Typeflag: tar.TypeLink}, {Name: "a/soft", Linkname: "../x", Typeflag: tar.TypeSymlink},
+		{Name: "ab/c/", Typeflag: tar.TypeDir}, {Name: "ab/c/two", Typeflag: tar.TypeReg, Size: 3},
+	} {
+		w.WriteHeader(h)
+		if h.Size > 0 {
+			w.Write([]byte("abc"))
+		}
+	}
+	w.Close()
+	roots, got := []string{"/a", "/ab/c", "/empty"}, map[string][]string{}
+	put := func(root string, part io.Reader) error {
+		raw, e := io.ReadAll(part)
+		if e != nil {
+			return ErrRestoreHalf
+		}
+		got[root] = entries(t, raw)
+		return nil
+	}
+	if e := eachRoot(bytes.NewReader(b.Bytes()), roots, put); e != nil {
+		t.Fatal(e)
+	}
+	if !slices.Equal(got["/a"], []string{"./", "./one", "./hard>./one", "./soft>../x"}) || !slices.Equal(got["/ab/c"], []string{"./", "./two"}) || len(got) != 2 {
+		t.Fatal(got)
+	}
+	if e := eachRoot(bytes.NewReader(b.Bytes()), []string{"/a"}, put); !errors.Is(e, ErrFolders) {
+		t.Fatal("a file outside the folders accepted", e)
+	}
+	if e := eachRoot(bytes.NewReader(b.Bytes()[:1025]), roots, put); !errors.Is(e, ErrRestoreHalf) {
+		t.Fatal("a cut copy accepted", e)
+	}
+	refuse := errors.New("refused")
+	if e := eachRoot(bytes.NewReader(b.Bytes()), roots, func(string, io.Reader) error { return refuse }); !errors.Is(e, refuse) {
+		t.Fatal(e)
+	}
+}

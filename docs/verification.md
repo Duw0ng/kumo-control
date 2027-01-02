@@ -572,3 +572,12 @@ Second external review. Its four findings about recovery were confirmed in the c
 | PostgreSQL in a real server, from a browser: create, refuse while a program is connected, refuse the user that still owns it, delete both | PASS |
 | MariaDB: the same orders against a real server of it, by hand | PASS |
 | MySQL of Oracle | NOT RUN |
+
+## v0.2.0-alpha.40 (2027-01-02)
+
+| Check | Result |
+|---|---|
+| gofmt, go vet, go test -race with PostgreSQL; frontend tests, typecheck, Prettier, build | PASS |
+| Two folders of a real container copied and put back, apart and over the present files: owners and links kept, in an ordinary container and in a read-only one | PASS |
+| A program with its database in a read-only container: copied, brought to another container and working there with its accounts | PASS |
+| In a read-only container, the owner of the chosen folder itself stays as it was; its files get theirs back | KNOWN LIMIT |

@@ -3,6 +3,12 @@
 The project follows Semantic Versioning. Development previews must not be
 mistaken for validated production releases.
 
+## [0.2.0-alpha.40] — 2027-01-02 (restoring into read-only containers)
+
+### Fixed
+- A copy of folders could be made of a container that is read-only, but not put back in it: Docker
+  refused to write. Now it is restored, in a new folder or over the present files.
+
 ## [0.2.0-alpha.39] — 2027-01-02 (mail and databases)
 
 ### Added
