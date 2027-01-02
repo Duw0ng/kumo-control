@@ -549,5 +549,5 @@ Second external review. Its four findings about recovery were confirmed in the c
 | New Go libraries: hashes, `go vet`, `go test -race ./...` with PostgreSQL | PASS |
 | The commands of the README in a clean Linux: installation, signing in, registering a server, deploying a project, `down` and `up` | See **Actions → Install** |
 | `Kumo-Control-windows.zip` in a clean Windows: first start, and again after closing the window | See **Actions → Install** |
-| Known vulnerabilities in the libraries of Go and of the panel | See **Actions → Vulnerabilities** |
+| Known vulnerabilities in the libraries of Go and of the panel | The first check found two in the SSH library (GO-2026-6354 and GO-2026-6355): a hostile server could leave a connection of Kumo stuck. Corrected with its new version; see **Actions → Vulnerabilities** |
 | A session in a browser with these libraries, against a real server over SSH: import, update, failed update and going back | PASS |

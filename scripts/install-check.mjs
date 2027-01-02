@@ -116,7 +116,8 @@ async function readme() {
 
 async function windows() {
   const dir = mkdtempSync(join(tmpdir(), 'kumo '));
-  execFileSync('powershell', ['-NoProfile', '-Command', 'Expand-Archive -LiteralPath $env:ZIP -DestinationPath $env:TO'], { env: { ...process.env, ZIP: zip, TO: dir }, stdio: 'inherit' });
+// By its whole path: the one of Git does not open a ZIP.
+  execFileSync(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', zip, '-C', dir], { stdio: 'inherit' });
   const root = join(dir, 'Kumo Control');
   const local = join(root, 'local');
   const open = () => spawn('cmd', ['/c', 'Iniciar Kumo.bat'], { cwd: local, stdio: ['ignore', 'inherit', 'inherit'] });

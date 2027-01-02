@@ -7,6 +7,8 @@ mistaken for validated production releases.
 
 ### Changed
 - The Go libraries are updated: PostgreSQL, SSH, SFTP, WebSocket and the system ones.
+- Two known faults of the SSH library are corrected with them: a hostile server could leave a
+  connection of Kumo stuck (GO-2026-6354 and GO-2026-6355).
 - The instructions of the README begin from nothing. GitHub follows them in a clean Linux on every
   change, and opens the archive for Windows in a clean Windows.
 - GitHub looks every week for known faults in the libraries.
