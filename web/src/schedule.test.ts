@@ -36,4 +36,6 @@ test('schedules in words', () => {
   assert.equal(describe('0 9 * * 0', 'es'), 'Cada domingo a las 09:00');
   assert.equal(describe('0 9 * * 1', 'en'), 'Every Monday at 09:00');
   assert.equal(describe('0 9-17 * * *', 'es'), '0 9-17 * * *');
+  assert.equal(describe('0 9 * * 1', 'ja'), '毎週月曜日 09:00');
+  assert.equal(describe('30 */6 * * *', 'ja'), '6 時間ごと (30 分)');
 });

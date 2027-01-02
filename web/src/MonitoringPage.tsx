@@ -5,8 +5,9 @@ import { describeCode, formatApiError } from './api-errors';
 import { LineChart } from './LineChart';
 import { niceMax } from './chart';
 import { degrees, formatBytes, formatCpu, formatRate } from './usage';
+import { demoHistory } from './demo';
 import { TelegramPanel } from './TelegramPanel';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 type Range = '1h' | '24h' | '7d';
 const spans: Record<Range, number> = { '1h': 3600e3, '24h': 86400e3, '7d': 604800e3 };
@@ -44,7 +45,8 @@ export function MonitoringPage({
   const key = [selected, range, container].join();
   useEffect(() => setContainer(''), [selected]);
   useEffect(() => {
-    if (demo || !selected) return;
+    if (!selected) return;
+    if (demo) return setData({ key, at: Date.now(), value: demoHistory(spans[range], container) });
     let active = true;
     const load = () => {
       if (document.hidden) return;
@@ -81,24 +83,11 @@ export function MonitoringPage({
       setBusy(false);
     }
   };
-  if (demo)
-    return (
-      <>
-        <div className="page-head">
-          <div>
-            <h1>{t.monitoring}</h1>
-            <p>{t.monSub}</p>
-          </div>
-        </div>
-        <div className="empty">{t.notInDemo}</div>
-      </>
-    );
-
   // Keep the previous drawing while the next one loads.
   const history = data?.value;
   const to = data?.at || Date.now();
   const from = to - spans[range];
-  const locale = lang === 'es' ? 'es-419' : 'en-GB';
+  const locale = localeOf(lang);
   const time = (at: number) =>
     new Date(at).toLocaleString(
       locale,
@@ -174,7 +163,7 @@ export function MonitoringPage({
               {table ? t.monCharts : t.monTable}
             </button>
           </div>
-          {server && admin && (
+          {server && admin && !demo && (
             <button
               className={server.monitor ? 'secondary' : 'primary'}
               disabled={busy}
@@ -185,7 +174,9 @@ export function MonitoringPage({
           )}
         </div>
         <p className="muted tiny monitor-note">
-          {server?.monitor ? (
+          {demo ? (
+            t.demoNotice
+          ) : server?.monitor ? (
             <>
               <span className="live-dot" />
               {t.monOn}
@@ -299,8 +290,8 @@ export function MonitoringPage({
           </div>
         )}
       </section>
-      {admin && <WebChecks lang={lang} onAlerts={onAlerts} />}
-      {admin && <Notifications lang={lang} />}
+      {admin && !demo && <WebChecks lang={lang} onAlerts={onAlerts} />}
+      {admin && !demo && <Notifications lang={lang} />}
     </>
   );
 }
@@ -344,7 +335,7 @@ function AlertList({
       connection: t.webConnection,
     })[v] || (/^(ssh|docker|remote|backup)_/.test(v) ? describeCode(v, lang) : v);
   const when = (v: string) =>
-    new Date(v).toLocaleString(lang === 'es' ? 'es-419' : 'en-GB', {
+    new Date(v).toLocaleString(localeOf(lang), {
       day: 'numeric',
       month: 'short',
       hour: '2-digit',

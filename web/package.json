@@ -1,11 +1,12 @@
 {
   "name": "kumo-control-web",
-  "version": "0.2.0-alpha.37",
+  "version": "0.2.0-alpha.38",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
+    "demo": "VITE_DEMO=1 vite build --base=./ --outDir demo",
     "test": "node --experimental-strip-types --test \"src/*.test.ts\"",
     "format": "prettier --write src",
     "format:check": "prettier --check src"

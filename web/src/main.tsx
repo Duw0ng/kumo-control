@@ -53,7 +53,7 @@ import {
   removeDemo,
   demoDetails,
 } from './demo';
-import { copy, type Language } from './i18n';
+import { copy, languages, preferred, localeOf, type Language } from './i18n';
 import type {
   Alert,
   Action,
@@ -70,6 +70,10 @@ import type {
 import './style.css';
 
 const AUDIT_PAGE = 100; // server page size
+// The public demo is this same panel without a server behind it.
+const showcase = import.meta.env.VITE_DEMO === '1';
+const repository = 'https://github.com/Duw0ng/kumo-control';
+const demoPages = ['dashboard', 'servers', 'inventory', 'monitoring', 'market', 'audit'];
 type Mode = 'checking' | 'login' | 'demo' | 'live';
 // Its catalogue is large and most visits do not need it.
 const MarketPage = lazy(() => import('./MarketPage'));
@@ -110,7 +114,7 @@ const blank: Registration = {
   control: false,
 };
 const date = (s: string, lang: Language) =>
-  new Date(s).toLocaleString(lang === 'es' ? 'es-419' : 'en', {
+  new Date(s).toLocaleString(localeOf(lang, 'en'), {
     dateStyle: 'short',
     timeStyle: 'short',
   });
@@ -163,7 +167,7 @@ function Metric({
   );
 }
 function App() {
-  const [lang, setLang] = usePreference<Language>('kumo-lang', ['en', 'es'], 'en');
+  const [lang, setLang] = usePreference<Language>('kumo-lang', languages, preferred());
   const [theme, setTheme] = usePreference<'dark' | 'light'>(
     'kumo-theme',
     ['dark', 'light'],
@@ -312,6 +316,7 @@ function App() {
   }, [theme, lang]);
   // Restore the server-owned session on F5; demo remains an explicit choice.
   useEffect(() => {
+    if (showcase) return enterDemo();
     let active = true;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 4000);
@@ -748,6 +753,7 @@ function App() {
       >
         <option value="en">EN</option>
         <option value="es">ES</option>
+        <option value="ja">日本語</option>
       </select>
       <button
         className="icon-button"
@@ -1229,7 +1235,7 @@ function App() {
               ([p]) =>
                 (admin || !['domains', 'market', 'audit', 'users', 'assets'].includes(p)) &&
                 (manages || !['imports', 'files', 'backups'].includes(p)) &&
-                (mode === 'live' || !['users', 'assets'].includes(p)),
+                (mode === 'live' || demoPages.includes(p)),
             )
             .map(([p, icon, label]) => (
               <button
@@ -1268,10 +1274,12 @@ function App() {
           <div className="version">
             <span className="dot" /> v{VERSION} · Server & Docker
           </div>
-          <button className="nav-item" disabled={busy} onClick={exit}>
-            <span>↪</span>
-            {mode === 'demo' ? t.exitDemo : t.logout}
-          </button>
+          {!showcase && (
+            <button className="nav-item" disabled={busy} onClick={exit}>
+              <span>↪</span>
+              {mode === 'demo' ? t.exitDemo : t.logout}
+            </button>
+          )}
         </div>
       </aside>
       <div className="main-shell">
@@ -1297,9 +1305,15 @@ function App() {
               <div>
                 <b>{t.demo}</b> — {t.demoText}
               </div>
-              <button className="text-button" onClick={exit}>
-                {t.exitDemo} ↗
-              </button>
+              {showcase ? (
+                <a className="text-button" href={repository}>
+                  GitHub ↗
+                </a>
+              ) : (
+                <button className="text-button" onClick={exit}>
+                  {t.exitDemo} ↗
+                </button>
+              )}
             </div>
           )}
           {error && (
@@ -1807,8 +1821,10 @@ function App() {
                   <select value={lang} onChange={(e) => setLang(e.target.value as Language)}>
                     <option value="en">{t.english}</option>
                     <option value="es">{t.spanish}</option>
+                    <option value="ja">{t.japanese}</option>
                   </select>
                 </label>
+                {lang === 'ja' && <p className="muted tiny">{t.languageDraft}</p>}
                 <label>
                   {t.theme}
                   <select

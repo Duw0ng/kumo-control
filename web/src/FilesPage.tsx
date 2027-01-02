@@ -14,7 +14,7 @@ import {
   type LineEnding,
 } from './files';
 import { useDialogFocus } from './useDialogFocus';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 interface Editing {
   path: string;
@@ -457,7 +457,7 @@ export function FilesPage({
                     </td>
                     <td className="usage">{f.folder ? '—' : formatSize(f.size)}</td>
                     <td className="muted">
-                      {new Date(f.changedAt).toLocaleString(lang === 'es' ? 'es-419' : 'en-GB', {
+                      {new Date(f.changedAt).toLocaleString(localeOf(lang), {
                         dateStyle: 'short',
                         timeStyle: 'short',
                         hour12: false,

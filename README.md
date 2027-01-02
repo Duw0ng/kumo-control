@@ -5,10 +5,10 @@
 Kumo Control connects to existing Linux machines through SSH and gives an operator a
 single web workspace for them. No agent and no Docker TCP port are required.
 
-[Español](README.es.md) · [Architecture](docs/architecture.md) ·
+[Español](README.es.md) · [日本語](README.ja.md) · [Architecture](docs/architecture.md) ·
 [Security](docs/security.md) · [API](docs/openapi.yaml) · [Changelog](CHANGELOG.md)
 
-> **v0.2.0-alpha.37 — development preview, not production-certified.**
+> **v0.2.0-alpha.38 — development preview, not production-certified.**
 > Automated tests cover the server, PostgreSQL and the browser logic. The installation
 > with Docker Compose runs on GitHub on every change. Real-host coverage is partial. See [verification status](docs/verification.md).
 
@@ -37,8 +37,8 @@ destination (folder or S3) and weekly tests of restoring; creating databases and
 **Costs:** comparison of servers and domains of many providers with their sources, without buying,
 and renewal dates of what you own.
 
-**Panel:** several users with a permission for each server, second factor, audit, English and
-Spanish, light and dark, mobile, and a demo that contacts no server.
+**Panel:** several users with a permission for each server, second factor, audit, English,
+Spanish and Japanese, light and dark, mobile, and a demo that contacts no server.
 
 **Kumo itself:** lives in your computer or in one of your servers, copies its own database, and
 updates itself with signed versions.

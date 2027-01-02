@@ -3,6 +3,19 @@
 The project follows Semantic Versioning. Development previews must not be
 mistaken for validated production releases.
 
+## [0.2.0-alpha.38] — 2027-01-02 (Japanese and a public demo)
+
+### Added
+- The panel, its errors, the catalog and the alerts of Discord and Telegram in Japanese, and a README.
+  A native speaker has not reviewed them yet, and the panel says so. The reviews of companies in the
+  market stay in English.
+- The first time, Kumo opens in the language of the browser, if it has it.
+- The demo can be published as a web page with GitHub Pages. It opens directly, contacts no server,
+  and now has charts of monitoring and the market.
+
+### Changed
+- The menu of the demo leaves out the pages that had nothing to show.
+
 ## [0.2.0-alpha.37] — 2027-01-02 (getting ready for the beta)
 
 ### Changed

@@ -24,3 +24,9 @@ reaches it. The first time it makes the key in `Kumo firma`, in the folder of yo
 with a passphrase. Keep a copy of that folder, and the passphrase apart. The public key goes in
 `officialKey` (`internal/update/update.go`); it is not a secret. A fork uses its own, or sets
 `KUMO_UPDATE_KEY` and `KUMO_UPDATE_REPO`.
+
+## Public demo
+
+`cd web && npm run demo` leaves in `web/demo` the panel with simulated servers, which any web host can
+show. To publish it in GitHub Pages: **Settings → Pages → Source: GitHub Actions**, once, and then
+**Actions → Demo → Run workflow**. Afterwards it is published again with each change of the panel.

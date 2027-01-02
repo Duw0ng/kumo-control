@@ -7,7 +7,7 @@ import { openLive } from './live';
 import { formatBytes } from './usage';
 import { summarize } from './inventory';
 import { demoInventory } from './demo';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 interface Question {
   title: string;
@@ -170,7 +170,7 @@ export function InventoryPage({
     const d = new Date(v || '');
     return isNaN(d.getTime()) || d.getFullYear() < 2000
       ? '—'
-      : d.toLocaleDateString(lang === 'es' ? 'es-419' : 'en');
+      : d.toLocaleDateString(localeOf(lang, 'en'));
   };
   const empty = (n: number, columns: number) =>
     n === 0 && (

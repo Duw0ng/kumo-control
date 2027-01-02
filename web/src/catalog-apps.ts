@@ -1,3 +1,4 @@
+import { ja } from './catalog-ja.ts';
 import { more } from './catalog-more.ts';
 
 // Applications reviewed by hand. Each entry only describes: nothing here is
@@ -7,6 +8,8 @@ export const REVIEWED = '2027-01-01';
 export type Group =
   'web' | 'files' | 'media' | 'notes' | 'monitor' | 'dev' | 'data' | 'ai' | 'home' | 'games';
 export type Text = [en: string, es: string];
+export const inLanguage = (text: Text, lang: 'en' | 'es' | 'ja') =>
+  lang === 'ja' ? ja[text[0]] || text[0] : text[lang === 'es' ? 1 : 0];
 export interface Param {
   id: string;
   label: Text;
@@ -506,8 +509,11 @@ const plain = (s: string) =>
 export function findApps(text: string, group: string): App[] {
   const words = plain(text).split(/\s+/).filter(Boolean);
   return apps.filter((a) => {
+    const kind = groups.find((g) => g[0] === a.group)![1];
     const all = plain(
-      [a.name, a.id, ...a.about, ...groups.find((g) => g[0] === a.group)![1]].join(' '),
+      [a.name, a.id, ...a.about, ...kind, inLanguage(a.about, 'ja'), inLanguage(kind, 'ja')].join(
+        ' ',
+      ),
     );
     return (!group || a.group === group) && words.every((w) => all.includes(w));
   });

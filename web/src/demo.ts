@@ -10,6 +10,7 @@ import type {
   Inventory,
   ProjectAction,
   ProjectPlan,
+  History,
 } from './types.ts';
 import type { UsageMap } from './usage.ts';
 import { canAction } from './job-state.ts';
@@ -334,4 +335,32 @@ export function demoLogs(c: Container): string {
     '[INFO] Health check completed',
     `[INFO] State: ${c.state}`,
   ].join('\n');
+}
+
+// demoHistory draws an invented day: quiet at night, busier in the afternoon.
+export function demoHistory(span: number, container: string, now = Date.now()): History {
+  const count = 120;
+  const whole = !container;
+  const points = Array.from({ length: count }, (_, i) => {
+    const at = now - span + (span * (i + 1)) / count;
+    const busy = 0.5 + 0.5 * Math.sin(((at / 3600e3 - 10) / 24) * 2 * Math.PI);
+    const noise = 0.5 + 0.5 * Math.sin(i * 1.7) * Math.cos(i * 0.61);
+    const cpu = (whole ? 9 : 1) + busy * (whole ? 24 : 6) + noise * (whole ? 9 : 3);
+    const point = {
+      at: new Date(at).toISOString(),
+      cpu,
+      cpuMax: Math.min(100, cpu * 1.6),
+      memory: (whole ? 3.1 : 0.3) * gb + busy * (whole ? 0.9 : 0.08) * gb,
+    };
+    if (!whole) return point;
+    return {
+      ...point,
+      total: 8 * gb,
+      disk: 41 * gb + (2 * gb * i) / count,
+      diskTotal: 80 * gb,
+      received: (40 + busy * 260 + noise * 90) * 1024,
+      sent: (90 + busy * 700 + noise * 200) * 1024,
+    };
+  });
+  return { interval: span / count / 1000, points, containers: ['gateway', 'postgres', 'api'] };
 }

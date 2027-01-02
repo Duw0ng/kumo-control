@@ -12,6 +12,7 @@ test('terminal URL follows the page protocol', () => {
 test('close reasons are translated and never raw', () => {
   assert.equal(closeReason('idle_timeout', 'es'), 'Se cerró tras 30 minutos sin escribir.');
   assert.equal(closeReason('something_new', 'en'), 'Connection lost.');
+  assert.equal(closeReason('something_new', 'ja'), '接続が切れました。');
 });
 test('terminal tab address round-trips and rejects anything else', () => {
   const id = 'a'.repeat(64);

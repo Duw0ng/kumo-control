@@ -1,3 +1,6 @@
+import type { Language } from './i18n.ts';
+import { ja } from './api-errors-ja.ts';
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -12,8 +15,8 @@ export class ApiError extends Error {
     this.retryAfter = retryAfter;
   }
 }
-type L = 'en' | 'es';
-const messages: Record<string, [string, string]> = {
+type L = Language;
+export const messages: Record<string, [string, string]> = {
   session_expired: [
     'Your session has expired. Sign in again.',
     'Tu sesión ha vencido. Inicia sesión nuevamente.',
@@ -820,8 +823,8 @@ const messages: Record<string, [string, string]> = {
   conflict: ['Operation conflict.', 'Conflicto de operación.'],
 };
 export function describeCode(code: string, lang: L, diagnostic = ''): string {
-  const idx = lang === 'es' ? 1 : 0;
-  const text = (messages[code] || messages.internal_error)[idx];
+  const known = code in messages ? code : 'internal_error';
+  const text = lang === 'ja' ? ja[known] : messages[known][lang === 'es' ? 1 : 0];
   // Preserve a bounded daemon reason as a technical diagnostic while keeping
   // the user's main explanation localized. Never echo raw network/auth errors.
   if (
@@ -842,9 +845,10 @@ export function describeCode(code: string, lang: L, diagnostic = ''): string {
 export function formatApiError(e: unknown, lang: L): string {
   if (e instanceof ApiError) {
     const msg = describeCode(e.code, lang, e.diagnostic);
-    return e.retryAfter
-      ? msg + (lang === 'es' ? ' Reintenta en ' : ' Retry in ') + e.retryAfter + ' s.'
-      : msg;
+    if (!e.retryAfter) return msg;
+    return lang === 'ja'
+      ? `${msg} ${e.retryAfter} 秒後にもう一度試してください。`
+      : msg + (lang === 'es' ? ' Reintenta en ' : ' Retry in ') + e.retryAfter + ' s.';
   }
   return e instanceof Error ? e.message : String(e);
 }

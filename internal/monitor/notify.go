@@ -180,30 +180,49 @@ func (n *Notifier) Post(ctx context.Context, c Discord, text string) error {
 	return nil
 }
 
-var kinds = map[string][2]string{
-	model.AlertUnreachable: {"server not reachable", "servidor sin respuesta"},
-	model.AlertDisk:        {"disk almost full", "disco casi lleno"},
-	model.AlertMemory:      {"memory almost full", "memoria casi llena"},
-	model.AlertCPU:         {"CPU at its limit", "CPU al límite"},
-	model.AlertHot:         {"processor too hot", "procesador muy caliente"},
-	model.AlertDown:        {"container down", "contenedor caído"},
-	model.AlertUnhealthy:   {"container unhealthy", "contenedor con problemas de salud"},
-	model.AlertRestarting:  {"container restarting repeatedly", "contenedor reiniciándose sin parar"},
-	model.AlertWeb:         {"website not working", "la web no funciona"},
-	model.AlertCertificate: {"certificate about to expire", "certificado por vencer"},
-	model.AlertBackup:      {"backup failed", "falló la copia de seguridad"},
-	model.AlertRestore:     {"a backup could not be restored in a test", "una copia no se pudo restaurar en una prueba"},
-	model.AlertOffsite:     {"copies are not reaching the second destination", "las copias no llegan al segundo destino"},
-	model.AlertRenewal:     {"renewal is close", "se acerca un vencimiento"},
-	model.AlertTask:        {"scheduled task failed", "falló una tarea programada"},
-	model.AlertDeploy:      {"automatic update failed", "falló la actualización automática"},
+var kinds = map[string][3]string{
+	model.AlertUnreachable: {"server not reachable", "servidor sin respuesta", "サーバーに接続できません"},
+	model.AlertDisk:        {"disk almost full", "disco casi lleno", "ディスクの空きがほとんどありません"},
+	model.AlertMemory:      {"memory almost full", "memoria casi llena", "メモリの空きがほとんどありません"},
+	model.AlertCPU:         {"CPU at its limit", "CPU al límite", "CPU が上限に達しています"},
+	model.AlertHot:         {"processor too hot", "procesador muy caliente", "プロセッサーの温度が高すぎます"},
+	model.AlertDown:        {"container down", "contenedor caído", "コンテナが停止しています"},
+	model.AlertUnhealthy:   {"container unhealthy", "contenedor con problemas de salud", "コンテナのヘルスチェックが異常です"},
+	model.AlertRestarting:  {"container restarting repeatedly", "contenedor reiniciándose sin parar", "コンテナが再起動を繰り返しています"},
+	model.AlertWeb:         {"website not working", "la web no funciona", "Web サイトが動いていません"},
+	model.AlertCertificate: {"certificate about to expire", "certificado por vencer", "証明書の期限が近づいています"},
+	model.AlertBackup:      {"backup failed", "falló la copia de seguridad", "バックアップに失敗しました"},
+	model.AlertRestore:     {"a backup could not be restored in a test", "una copia no se pudo restaurar en una prueba", "復元テストに失敗したバックアップがあります"},
+	model.AlertOffsite:     {"copies are not reaching the second destination", "las copias no llegan al segundo destino", "コピーが 2 つ目の保存先に届いていません"},
+	model.AlertRenewal:     {"renewal is close", "se acerca un vencimiento", "更新期限が近づいています"},
+	model.AlertTask:        {"scheduled task failed", "falló una tarea programada", "定期タスクに失敗しました"},
+	model.AlertDeploy:      {"automatic update failed", "falló la actualización automática", "自動更新に失敗しました"},
 }
 
-var causes = map[string][2]string{
-	"dns":         {"name not found", "nombre no encontrado"},
-	"certificate": {"invalid certificate", "certificado no válido"},
-	"timeout":     {"no answer in time", "no respondió a tiempo"},
-	"connection":  {"could not connect", "no se pudo conectar"},
+var causes = map[string][3]string{
+	"dns":         {"name not found", "nombre no encontrado", "名前が見つかりません"},
+	"certificate": {"invalid certificate", "certificado no válido", "証明書が無効です"},
+	"timeout":     {"no answer in time", "no respondió a tiempo", "時間内に応答がありません"},
+	"connection":  {"could not connect", "no se pudo conectar", "接続できませんでした"},
+}
+
+// Language returns one that the messages have; English for any other.
+func Language(s string) string {
+	if s == "es" || s == "ja" {
+		return s
+	}
+	return "en"
+}
+
+// Hello is the text that checks a channel.
+func Hello(lang string) string {
+	switch lang {
+	case "es":
+		return "✅ Kumo Control: aviso de prueba"
+	case "ja":
+		return "✅ Kumo Control: テスト通知"
+	}
+	return "✅ Kumo Control: test notification"
 }
 
 func plain(s string) string {
@@ -212,8 +231,11 @@ func plain(s string) string {
 
 func Text(lang, name string, a model.Alert, open bool) string {
 	i, solved := 0, "solved"
-	if lang == "es" {
+	switch lang {
+	case "es":
 		i, solved = 1, "resuelto"
+	case "ja":
+		i, solved = 2, "解決"
 	}
 	text := "🔴 **" + plain(name) + "** — " + kinds[a.Kind][i]
 	if !open {

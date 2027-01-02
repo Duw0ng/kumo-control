@@ -4,7 +4,7 @@ import { api } from './api';
 import { describeCode, formatApiError } from './api-errors';
 import { jobActive } from './job-state';
 import { formatBytes } from './usage';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 // The tab is opened before asking: a browser blocks the ones that come later.
 export async function openHome(lang: Language, fail: (text: string) => void) {
@@ -132,7 +132,7 @@ export function HomePage({
   const blocked =
     mode === 'domain' && !!plan && (!plan.proxy || !!factor || !/^[^\s/:]+\.[^\s/:]+$/.test(host));
   const date = (text: string) =>
-    new Date(text).toLocaleString(lang === 'es' ? 'es-419' : 'en-GB', {
+    new Date(text).toLocaleString(localeOf(lang), {
       dateStyle: 'medium',
       timeStyle: 'short',
     });

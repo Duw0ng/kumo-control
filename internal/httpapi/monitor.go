@@ -155,9 +155,7 @@ func (a *API) setNotifications(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &b) {
 		return
 	}
-	if b.Lang != "es" {
-		b.Lang = "en"
-	}
+	b.Lang = monitor.Language(b.Lang)
 	if b.Discord == "" {
 		a.audited(w, r, "notifications.disable", "", "discord", func(ctx context.Context) error { return a.notifier.Save(ctx, nil) }, map[string]bool{"discord": false})
 		return
@@ -180,11 +178,7 @@ func (a *API) testNotification(w http.ResponseWriter, r *http.Request) {
 		failCode(w, 409, "webhook_missing", "Save a webhook first")
 		return
 	}
-	text := "✅ Kumo Control: test notification"
-	if c.Lang == "es" {
-		text = "✅ Kumo Control: aviso de prueba"
-	}
-	if e = a.notifier.Post(r.Context(), *c, text); e != nil {
+	if e = a.notifier.Post(r.Context(), *c, monitor.Hello(c.Lang)); e != nil {
 		failCode(w, 502, "webhook_failed", "Discord did not accept the message")
 		return
 	}

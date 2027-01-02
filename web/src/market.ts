@@ -179,7 +179,11 @@ export const countryOf = (tld: string) => {
 
 export function countryName(code: string, lang: string): string {
   if (code === 'SU')
-    return lang === 'es' ? 'Unión Soviética (histórico)' : 'Soviet Union (historic)';
+    return lang === 'es'
+      ? 'Unión Soviética (histórico)'
+      : lang === 'ja'
+        ? 'ソビエト連邦 (旧)'
+        : 'Soviet Union (historic)';
   try {
     return new Intl.DisplayNames([lang], { type: 'region' }).of(code) || code;
   } catch {

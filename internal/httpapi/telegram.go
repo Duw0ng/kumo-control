@@ -57,25 +57,16 @@ func (a *API) setTelegram(w http.ResponseWriter, r *http.Request) {
 		telegramError(w, monitor.ErrTelegramToken)
 		return
 	}
-	if b.Lang != "es" {
-		b.Lang = "en"
-	}
+	b.Lang = monitor.Language(b.Lang)
 	if b.Name == "" {
 		b.Name = b.Chat
 	}
 	c := monitor.Telegram{Token: b.Token, Chat: chat, Name: b.Name, Lang: b.Lang}
-	if e = a.notifier.PostTelegram(r.Context(), c, telegramHello(c.Lang)); e != nil { // nothing is saved if it cannot write
+	if e = a.notifier.PostTelegram(r.Context(), c, monitor.Hello(c.Lang)); e != nil { // nothing is saved if it cannot write
 		telegramError(w, e)
 		return
 	}
 	a.audited(w, r, "notifications.enable", "", "telegram", func(ctx context.Context) error { return a.notifier.SaveTelegram(ctx, &c) }, map[string]string{"telegram": c.Name})
-}
-
-func telegramHello(lang string) string {
-	if lang == "es" {
-		return "✅ Kumo Control: aviso de prueba"
-	}
-	return "✅ Kumo Control: test notification"
 }
 
 func (a *API) testTelegram(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +75,7 @@ func (a *API) testTelegram(w http.ResponseWriter, r *http.Request) {
 		failCode(w, 409, "webhook_missing", "Connect a bot first")
 		return
 	}
-	if e = a.notifier.PostTelegram(r.Context(), *c, telegramHello(c.Lang)); e != nil {
+	if e = a.notifier.PostTelegram(r.Context(), *c, monitor.Hello(c.Lang)); e != nil {
 		telegramError(w, e)
 		return
 	}

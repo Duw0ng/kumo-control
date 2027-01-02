@@ -11,7 +11,7 @@ import {
   type Item,
   type MarketData,
 } from './market';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 interface Row {
   tld: string;
@@ -278,9 +278,7 @@ export function MarketDomains({
                         {r.seller || t.mkRegistry} ↗
                       </a>
                       {r.at && (
-                        <small className="muted block">
-                          {showDay(r.at, lang === 'es' ? 'es-419' : 'en')}
-                        </small>
+                        <small className="muted block">{showDay(r.at, localeOf(lang, 'en'))}</small>
                       )}
                     </td>
                     <td>

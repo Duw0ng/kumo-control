@@ -3,7 +3,7 @@ import type { Container, Server, SystemInfo } from './types';
 import { api } from './api';
 import { formatApiError } from './api-errors';
 import { formatBytes } from './usage';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 import { FirewallPanel } from './FirewallPanel';
 import { LinuxUsersPanel } from './LinuxUsersPanel';
 import { TasksPanel } from './TasksPanel';
@@ -293,10 +293,10 @@ export function SystemPage({
                     {s.updates.checkedAt &&
                       t.sysChecked +
                         ' ' +
-                        new Date(s.updates.checkedAt).toLocaleString(
-                          lang === 'es' ? 'es-419' : 'en-GB',
-                          { dateStyle: 'medium', timeStyle: 'short' },
-                        ) +
+                        new Date(s.updates.checkedAt).toLocaleString(localeOf(lang), {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        }) +
                         '.'}{' '}
                     {t.sysUpdatesHelp}
                     {s.updates.total > s.updates.packages.length && ' ' + t.sysPart}

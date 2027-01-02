@@ -1,0 +1,50 @@
+# The public demo: the panel with simulated servers and nothing behind it. It is
+# published only when the owner of the repository has chosen "GitHub Actions" in
+# Settings → Pages.
+name: Demo
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/demo.yml"]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: demo
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0"
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run demo
+      - run: tar -cf "$RUNNER_TEMP/artifact.tar" -C demo .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event.repository.has_pages
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

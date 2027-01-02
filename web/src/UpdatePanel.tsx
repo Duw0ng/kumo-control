@@ -3,7 +3,7 @@ import type { UpdateStatus } from './types';
 import { api } from './api';
 import { describeCode, formatApiError } from './api-errors';
 import { formatBytes } from './usage';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 // New versions of Kumo itself. While one is installed the server stops
 // answering, and what comes back tells how it ended.
@@ -59,7 +59,7 @@ export function UpdatePanel({
     return () => window.clearInterval(timer);
   }, [working, status.version, onStatus]);
   const date = (text: string) =>
-    new Date(text).toLocaleString(lang === 'es' ? 'es-419' : 'en-GB', {
+    new Date(text).toLocaleString(localeOf(lang), {
       dateStyle: 'medium',
       timeStyle: 'short',
     });
@@ -111,7 +111,7 @@ export function UpdatePanel({
                 {t.upFound} v{found.version}
               </h3>
               <p className="muted tiny">
-                {new Date(found.at).toLocaleDateString(lang === 'es' ? 'es-419' : 'en-GB', {
+                {new Date(found.at).toLocaleDateString(localeOf(lang), {
                   dateStyle: 'medium',
                   timeZone: 'UTC',
                 })}{' '}

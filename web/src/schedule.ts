@@ -1,3 +1,4 @@
+import { localeOf, type Language } from './i18n.ts';
 // The usual schedules, without having to know how cron writes them.
 export type Every = 'minutes' | 'hours' | 'day' | 'week' | 'month' | 'custom';
 export interface When {
@@ -58,9 +59,9 @@ export function fromCron(text: string): When {
 
 // clock tells a moment in the zone of the server and, when it is another one,
 // also in the one of whoever is looking.
-export function clock(at: Date, zone: string, lang: 'en' | 'es', mine?: string): string {
+export function clock(at: Date, zone: string, lang: Language, mine?: string): string {
   const show = (timeZone?: string) =>
-    at.toLocaleString(lang === 'es' ? 'es-419' : 'en-GB', {
+    at.toLocaleString(localeOf(lang), {
       dateStyle: 'medium',
       timeStyle: 'short',
       timeZone,
@@ -72,16 +73,33 @@ export function clock(at: Date, zone: string, lang: 'en' | 'es', mine?: string):
     return show(mine); // a zone this browser does not know
   }
   const here = show(mine);
-  return here === there ? there : `${there} (${here} ${lang === 'es' ? 'para ti' : 'for you'})`;
+  return here === there
+    ? there
+    : `${there} (${here} ${lang === 'es' ? 'para ti' : lang === 'ja' ? 'あなたの時刻' : 'for you'})`;
 }
 
-export function describe(text: string, lang: 'en' | 'es'): string {
+export function describe(text: string, lang: Language): string {
   const w = fromCron(text);
   const es = lang === 'es';
   const day = new Intl.DateTimeFormat(lang, { weekday: 'long', timeZone: 'UTC' }).format(
     new Date(Date.UTC(2023, 0, 1 + w.weekday)), // the 1st was a Sunday
   );
   const minute = Number(w.time.slice(3));
+  if (lang === 'ja')
+    switch (w.every) {
+      case 'minutes':
+        return `${w.step} 分ごと`;
+      case 'hours':
+        return (w.step === 1 ? '毎時' : `${w.step} 時間ごと`) + (minute ? ` (${minute} 分)` : '');
+      case 'day':
+        return `毎日 ${w.time}`;
+      case 'week':
+        return `毎週${day} ${w.time}`;
+      case 'month':
+        return `毎月 ${w.day} 日 ${w.time}`;
+      default:
+        return text;
+    }
   switch (w.every) {
     case 'minutes':
       return es ? `Cada ${w.step} minutos` : `Every ${w.step} minutes`;

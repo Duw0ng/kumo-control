@@ -1,6 +1,6 @@
 # Roadmap status
 
-State of every stage at v0.2.0-alpha.37, compared with the code. “Done” means it was
+State of every stage at v0.2.0-alpha.38, compared with the code. “Done” means it was
 tried against a real host; see [verification](verification.md) for each check.
 
 ## 0.1 Server & Docker
@@ -47,4 +47,5 @@ tried against a real host; see [verification](verification.md) for each check.
 - **Done:** Kumo in a server from the panel: installation, updates with a way back, copies of itself.
 - **Done:** signed updates from GitHub, started by hand.
 - **Done:** installation from scratch checked by GitHub in Linux and Windows, weekly check of the libraries, threat model, 50 servers at once, screenshots.
-- **Missing:** templates, Japanese, FAQ, public demo. GitHub offers the list of components (SBOM) in Insights → Dependency graph.
+- **Done:** panel and README in Japanese, still without the review of a native speaker; demo ready to publish in GitHub Pages.
+- **Missing:** templates, FAQ. GitHub offers the list of components (SBOM) in Insights → Dependency graph.

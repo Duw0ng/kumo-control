@@ -4,7 +4,7 @@ import { api } from './api';
 import { formatApiError } from './api-errors';
 import { daysLeft, monthly } from './assets';
 import { useDialogFocus } from './useDialogFocus';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 const blank: Asset = {
   id: '',
@@ -53,7 +53,7 @@ export default function AssetsPage({ servers, lang }: { servers: Server[]; lang:
   }, [load]);
   const kinds = { domain: t.asDomain, server: t.asServer, other: t.asOther };
   const date = (s: string) =>
-    new Date(s.slice(0, 10) + 'T12:00:00').toLocaleDateString(lang === 'es' ? 'es-419' : 'en-GB');
+    new Date(s.slice(0, 10) + 'T12:00:00').toLocaleDateString(localeOf(lang));
   const left = (s: string, notice: number, auto = false) => {
     const n = daysLeft(s);
     if (n === null) return <span className="pill neutral">{t.asUnknown}</span>;
@@ -98,9 +98,7 @@ export default function AssetsPage({ servers, lang }: { servers: Server[]; lang:
   };
   const total = monthly(list || []);
   const money = (n: number, currency: string) =>
-    n.toLocaleString(lang === 'es' ? 'es-419' : 'en', { maximumFractionDigits: 2 }) +
-    ' ' +
-    currency;
+    n.toLocaleString(localeOf(lang, 'en'), { maximumFractionDigits: 2 }) + ' ' + currency;
   const open = (a: Asset) => {
     setFailure('');
     setNote('');

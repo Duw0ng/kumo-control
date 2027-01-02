@@ -39,6 +39,9 @@ test('a killed container is never shown as a clean stop', () => {
   assert.equal(jobForced(job), true);
   assert.equal(jobForced({ ...job, detail: 'confirmed' }), false);
 });
-test('English and Spanish define the same texts', () => {
-  assert.deepEqual(Object.keys(copy.es).sort(), Object.keys(copy.en).sort());
+test('every language defines the same texts', () => {
+  const keys = Object.keys(copy.en).sort();
+  assert.deepEqual(Object.keys(copy.es).sort(), keys);
+  assert.deepEqual(Object.keys(copy.ja).sort(), keys);
+  for (const [key, text] of Object.entries(copy.ja)) assert.ok(text.trim(), key);
 });

@@ -8,7 +8,7 @@ import { DestinationPanel } from './DestinationPanel';
 import { FolderBackups } from './FolderBackups';
 import { backupFile, newest, restoreCommand } from './backups';
 import { formatBytes } from './usage';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 type Ask =
   | { kind: 'enable' }
@@ -136,7 +136,7 @@ export function BackupsPage({
       </>
     );
 
-  const locale = lang === 'es' ? 'es-419' : 'en-GB';
+  const locale = localeOf(lang);
   const when = (v?: string) =>
     v ? new Date(v).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
   const state = (b: Backup) =>

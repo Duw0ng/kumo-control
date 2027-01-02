@@ -1,7 +1,7 @@
 import type { Job, Server } from './types';
 import { deployText, groupJobs, jobActive, jobForced, jobOfProject } from './job-state';
 import { describeCode } from './api-errors';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 export function JobPanel({
   jobs,
@@ -104,7 +104,7 @@ export function JobPanel({
         )}
       </div>
       <small className="job-time">
-        {new Date(j.createdAt).toLocaleTimeString(lang === 'es' ? 'es-419' : 'en', {
+        {new Date(j.createdAt).toLocaleTimeString(localeOf(lang, 'en'), {
           hour: '2-digit',
           minute: '2-digit',
         })}

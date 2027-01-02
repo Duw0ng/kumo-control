@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError, expiresSession, formatApiError, describeCode } from './api-errors.ts';
+import { ApiError, expiresSession, formatApiError, describeCode, messages } from './api-errors.ts';
+import { ja } from './api-errors-ja.ts';
 import { api, onSessionExpired } from './api.ts';
 
 test('Spanish error messages and Docker diagnostic', () => {
@@ -13,6 +14,11 @@ test('Spanish error messages and Docker diagnostic', () => {
   assert.ok(!expiresSession('/login', 401));
   assert.ok(!expiresSession('/session', 401));
   assert.ok(expiresSession('/servers', 401));
+});
+test('Japanese has every error message', () => {
+  assert.deepEqual(Object.keys(ja).sort(), Object.keys(messages).sort());
+  assert.match(formatApiError(new ApiError(429, 'login_rate_limited', '', 4), 'ja'), /4 秒後/);
+  assert.equal(describeCode('something_new', 'ja'), ja.internal_error);
 });
 test('session restoration and single expiry signal across concurrent requests', async () => {
   const original = globalThis.fetch;

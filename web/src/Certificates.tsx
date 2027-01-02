@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Server, SiteCertificate } from './types';
 import { api } from './api';
 import { formatApiError } from './api-errors';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 // Which certificate the server itself shows for each of its sites.
 export function Certificates({ server, lang }: { server: Server; lang: Language }) {
@@ -53,10 +53,9 @@ export function Certificates({ server, lang }: { server: Server; lang: Language 
                   <small className="muted block">
                     {c.issuer && `${t.ceBy} ${c.issuer}`}
                     {c.expires &&
-                      ` · ${t.ceUntil} ${new Date(c.expires).toLocaleDateString(
-                        lang === 'es' ? 'es-419' : 'en-GB',
-                        { dateStyle: 'medium' },
-                      )}`}
+                      ` · ${t.ceUntil} ${new Date(c.expires).toLocaleDateString(localeOf(lang), {
+                        dateStyle: 'medium',
+                      })}`}
                     {c.error === 'unknown' && ` · ${t.ceUnknownHelp}`}
                   </small>
                 </span>

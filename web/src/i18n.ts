@@ -1,4 +1,6 @@
-export const copy = {
+import { ja } from './i18n-ja.ts';
+
+const texts = {
   en: {
     dashboard: 'Overview',
     servers: 'Servers',
@@ -1621,6 +1623,8 @@ export const copy = {
     all: 'All states',
     english: 'English',
     spanish: 'Español',
+    japanese: '日本語',
+    languageDraft: 'Translated by an AI; a native speaker has not reviewed it yet.',
     stateRunning: 'Running',
     stateExited: 'Exited',
     unpause: 'Unpause',
@@ -3300,6 +3304,8 @@ export const copy = {
     all: 'Todos los estados',
     english: 'English',
     spanish: 'Español',
+    japanese: '日本語',
+    languageDraft: 'Traducido por una IA; todavía no lo revisó un hablante nativo.',
     stateRunning: 'Activo',
     stateExited: 'Detenido',
     unpause: 'Reanudar',
@@ -3338,4 +3344,20 @@ export const copy = {
       'Se respeta el tiempo de cierre de Docker; salir de esta página no cancela la acción.',
   },
 } as const;
+export type Keys = keyof typeof texts.en;
+export const copy = { ...texts, ja };
 export type Language = keyof typeof copy;
+export const languages: Language[] = ['en', 'es', 'ja'];
+
+// localeOf gives the way of writing dates and numbers of each language.
+export const localeOf = (lang: Language, english = 'en-GB') =>
+  lang === 'es' ? 'es-419' : lang === 'ja' ? 'ja-JP' : english;
+
+// preferred is the language of the browser, until the user chooses another one.
+export function preferred(wanted: readonly string[] = navigator.languages): Language {
+  for (const tag of wanted) {
+    const found = languages.find((l) => l === tag.slice(0, 2).toLowerCase());
+    if (found) return found;
+  }
+  return 'en';
+}

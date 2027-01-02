@@ -551,3 +551,13 @@ Second external review. Its four findings about recovery were confirmed in the c
 | `Kumo-Control-windows.zip` in a clean Windows: first start, and again after closing the window | See **Actions → Install** |
 | Known vulnerabilities in the libraries of Go and of the panel | The first check found two in the SSH library (GO-2026-6354 and GO-2026-6355): a hostile server could leave a connection of Kumo stuck. Corrected with its new version; see **Actions → Vulnerabilities** |
 | A session in a browser with these libraries, against a real server over SSH: import, update, failed update and going back | PASS |
+
+## v0.2.0-alpha.38 (2027-01-02)
+
+| Check | Result |
+|---|---|
+| Every text of the panel, its errors, the catalog and the alerts exists in Japanese | PASS, in the tests |
+| The Japanese texts reviewed by a native speaker | PENDING |
+| Public demo in a browser, in computer and phone size: every page of its menu, without errors, overflow or requests to a server | PASS |
+| `go vet`, `go test -race ./...`, types, format and tests of the panel | PASS |
+| The demo published in GitHub Pages | PENDING: Pages has to be turned on in the repository |

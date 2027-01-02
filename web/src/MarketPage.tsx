@@ -16,7 +16,7 @@ import {
   type Offer,
   type Provider,
 } from './market';
-import { copy, type Language } from './i18n';
+import { copy, localeOf, type Language } from './i18n';
 
 type Tab = 'servers' | 'providers' | 'domains' | 'countries' | 'planner';
 interface Notes {
@@ -45,9 +45,10 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
   const [compared, setCompared] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
 
+  const written = lang === 'ja' ? 'en' : lang; // the reviews exist in two languages
   const fail = useCallback((e: unknown) => setError(formatApiError(e, lang)), [lang]);
   useEffect(() => {
-    if (demo) return;
+    if (demo) return setNotes({ own: [], planner: blank });
     api.market().then(setData).catch(fail);
     api
       .marketNotes()
@@ -71,6 +72,7 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
     if (!notes) return;
     const before = notes;
     setNotes(next);
+    if (demo) return; // kept only in this page
     try {
       await api.saveMarketNotes(next);
     } catch (e) {
@@ -102,7 +104,7 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
   const list = useMemo(() => offers(data), [data]);
   const rates = data?.rates || {};
   const inCurrency = (o: Offer) => convert(o.amount, o.currency, currency, rates);
-  const locale = lang === 'es' ? 'es-419' : 'en';
+  const locale = localeOf(lang, 'en');
   const money = (n: number, code: string) =>
     n.toLocaleString(locale, {
       style: 'currency',
@@ -146,7 +148,7 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
     (p) =>
       (!service || p.services.includes(service)) &&
       (!country || p.country === country || p.places.includes(country)) &&
-      has(p.name, p.site, p[lang], countryName(p.country, lang)),
+      has(p.name, p.site, p[written], countryName(p.country, lang)),
   );
   // Companies from the chosen country go before those that only have servers there.
   if (country)
@@ -170,7 +172,7 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
       .filter((f) => f.about === about)
       .map((f) => (
         <li key={f.en}>
-          {f[lang]} <small className="muted">({day(f.at)})</small> {link(f.source, t.mkSource)}
+          {f[written]} <small className="muted">({day(f.at)})</small> {link(f.source, t.mkSource)}
         </li>
       ));
   const filters = (
@@ -230,18 +232,6 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
     </div>
   );
 
-  if (demo)
-    return (
-      <>
-        <div className="page-head">
-          <div>
-            <h1>{t.market}</h1>
-            <p>{t.mkSub}</p>
-          </div>
-        </div>
-        <div className="empty">{t.notInDemo}</div>
-      </>
-    );
   return (
     <>
       <div className="page-head">
@@ -249,9 +239,11 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
           <h1>{t.market}</h1>
           <p>{t.mkSub}</p>
         </div>
-        <button className="secondary" disabled={busy || !data} onClick={refresh}>
-          ↻ {busy ? t.mkUpdating : t.mkUpdate}
-        </button>
+        {!demo && (
+          <button className="secondary" disabled={busy || !data} onClick={refresh}>
+            ↻ {busy ? t.mkUpdating : t.mkUpdate}
+          </button>
+        )}
       </div>
       {error && (
         <div className="alert" role="alert">
@@ -264,7 +256,7 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
         </div>
       )}
       <p className="muted tiny">
-        {updated ? t.mkUpdated + ' ' + day(updated) + '.' : t.mkNever} {t.mkContacts}{' '}
+        {updated ? t.mkUpdated + ' ' + day(updated) + '.' : t.mkNever} {!demo && t.mkContacts}{' '}
         {failed.length > 0 && (
           <b>
             {t.mkFailed} {failed.map(([n]) => n).join(', ')}.
@@ -280,20 +272,22 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
             ['countries', t.mkCountries],
             ['planner', t.mkPlanner],
           ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            aria-pressed={tab === id}
-            className={'small ' + (tab === id ? 'active' : '')}
-            onClick={() => {
-              setTab(id);
-              setSaid('');
-              setText('');
-            }}
-          >
-            {label}
-          </button>
-        ))}
+        )
+          .filter(([id]) => !demo || id !== 'domains')
+          .map(([id, label]) => (
+            <button
+              key={id}
+              aria-pressed={tab === id}
+              className={'small ' + (tab === id ? 'active' : '')}
+              onClick={() => {
+                setTab(id);
+                setSaid('');
+                setText('');
+              }}
+            >
+              {label}
+            </button>
+          ))}
       </div>
 
       {tab === 'servers' && (
@@ -469,7 +463,7 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
                           <span className="pill bad">{t.mt_sanctions}</span>
                         )}
                       </summary>
-                      <p>{p[lang]}</p>
+                      <p>{p[written]}</p>
                       <div className="market-exam">
                         <div>
                           <h3>{t.mkPros}</h3>
@@ -594,7 +588,7 @@ export default function MarketPage({ demo, lang }: { demo: boolean; lang: Langua
                             .filter((f) => f.about === c.code)
                             .map((f) => (
                               <small key={f.en} className="block market-warn">
-                                {f[lang]}
+                                {f[written]}
                               </small>
                             ))}
                         </td>

@@ -1,7 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { api } from './api';
 import { formatApiError } from './api-errors';
-import { apps, findApps, groups, render, REVIEWED, validParam, type App } from './catalog-apps';
+import {
+  apps,
+  findApps,
+  groups,
+  inLanguage,
+  render,
+  REVIEWED,
+  validParam,
+  type App,
+  type Text,
+} from './catalog-apps';
 import { copy, type Language } from './i18n';
 
 // Chooses an application and leaves its project ready to review and run.
@@ -17,7 +27,7 @@ export function CatalogPanel({
   onReady: (project: string) => void;
 }) {
   const t = copy[lang];
-  const i = lang === 'es' ? 1 : 0;
+  const say = (text: Text) => inLanguage(text, lang);
   const [app, setApp] = useState<App | null>(null);
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
@@ -49,7 +59,7 @@ export function CatalogPanel({
           ✓ {done.app.name} · {done.name}
         </h3>
         <p>{t.caReady}</p>
-        <p className="warning-box">⚠ {done.app.first[i]}</p>
+        <p className="warning-box">⚠ {say(done.app.first)}</p>
         <div className="action-row">
           <button className="secondary" onClick={() => setDone(null)}>
             {t.caBack}
@@ -80,7 +90,7 @@ export function CatalogPanel({
             </option>
             {groups.map(([id, name]) => (
               <option key={id} value={id}>
-                {name[i]}
+                {say(name)}
               </option>
             ))}
           </select>
@@ -90,7 +100,7 @@ export function CatalogPanel({
           {shown.map((a) => (
             <button key={a.id} type="button" className="app-card" onClick={() => choose(a)}>
               <strong>{a.name}</strong>
-              <span>{a.about[i]}</span>
+              <span>{say(a.about)}</span>
               <small className="muted">
                 {t.caMemory} {a.memory >= 1024 ? a.memory / 1024 + ' GB' : a.memory + ' MB'} ·{' '}
                 {a.license}
@@ -127,7 +137,7 @@ export function CatalogPanel({
   return (
     <form className="account-form" onSubmit={submit}>
       <h3>{app.name}</h3>
-      <p>{app.about[i]}</p>
+      <p>{say(app.about)}</p>
       <div className="form-grid">
         <label>
           {t.imName}
@@ -152,7 +162,7 @@ export function CatalogPanel({
         </label>
         {(app.params || []).map((p) => (
           <label key={p.id}>
-            {p.label[i]}
+            {say(p.label)}
             {p.options ? (
               <select
                 value={values[p.id]}
@@ -186,7 +196,7 @@ export function CatalogPanel({
             onChange={(e) => setAccepted(e.target.checked)}
           />
           <span>
-            {app.accept.text[i]} (
+            {say(app.accept.text)} (
             <a href={app.accept.url} target="_blank" rel="noreferrer">
               {new URL(app.accept.url).hostname}
             </a>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apps, findApps, groups, render, secret, validParam } from './catalog-apps.ts';
+import { apps, findApps, groups, inLanguage, render, secret, validParam } from './catalog-apps.ts';
 
 test('every application is complete and safe by default', () => {
   assert.equal(new Set(apps.map((a) => a.id)).size, apps.length);
@@ -40,4 +40,18 @@ test('applications are found by name, use and group', () => {
   assert.ok(findApps('musica', '').some((a) => a.id === 'navidrome'));
   assert.ok(findApps('base datos', 'data').some((a) => a.id === 'postgres'));
   assert.equal(findApps('nothing like this', '').length, 0);
+});
+
+test('every text of the catalogue exists in Japanese', () => {
+  const texts = [
+    ...groups.map((g) => g[1]),
+    ...apps.flatMap((a) => [
+      a.about,
+      a.first,
+      ...(a.params || []).map((p) => p.label),
+      ...(a.accept ? [a.accept.text] : []),
+    ]),
+  ];
+  for (const text of texts) assert.ok(/[ぁ-んァ-ヶ一-龠]/.test(inLanguage(text, 'ja')), text[0]);
+  assert.ok(findApps('音楽', '').some((a) => a.id === 'navidrome'));
 });

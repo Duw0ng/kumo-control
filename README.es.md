@@ -5,10 +5,10 @@
 Kumo Control vincula servidores Linux por SSH y descubre métricas y Docker sin
 instalar agentes, migrar aplicaciones ni abrir un puerto TCP de Docker.
 
-[English](README.md) · [Arquitectura](docs/architecture.md) ·
+[English](README.md) · [日本語](README.ja.md) · [Arquitectura](docs/architecture.md) ·
 [Seguridad](docs/security.md) · [API](docs/openapi.yaml)
 
-> **v0.2.0-alpha.37: vista previa de desarrollo, no certificada para producción.**
+> **v0.2.0-alpha.38: vista previa de desarrollo, no certificada para producción.**
 > Las pruebas automáticas cubren el servidor, PostgreSQL y la lógica del navegador. La
 > instalación con Docker Compose se prueba en GitHub con cada cambio. La cobertura con
 > servidores reales es parcial. Consulta [las verificaciones](docs/verification.md).
@@ -38,7 +38,7 @@ certificados.
 **Costos:** comparación de servidores y dominios de muchos proveedores con sus fuentes, sin comprar, y
 vencimientos de lo que ya tienes.
 
-**Panel:** varios usuarios con permisos por servidor, segundo factor, auditoría, español e inglés,
+**Panel:** varios usuarios con permisos por servidor, segundo factor, auditoría, español, inglés y japonés,
 claro y oscuro, versión móvil y una demo que no contacta servidores.
 
 **El propio Kumo:** vive en tu computadora o en uno de tus servidores, copia su base y se actualiza

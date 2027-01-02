@@ -97,7 +97,7 @@ AAD binds keys to the registration ID. Multi-user OAuth/OIDC, MFA, fine-grained
 ACLs and master-key rotation are release gates before production/multi-tenant use.
 
 **ADR-006: React/TypeScript/Vite.** Single-page app with strongly typed models,
-a reusable visual language and EN/ES dictionary. Prefer accessible controls and
+a reusable visual language and EN/ES/JA dictionary. Prefer accessible controls and
 semantic HTML. The mode demo is a pure client service, not fake production data.
 
 **ADR-007: Compose for distribution.** Build with separate frontend/backend
@@ -210,8 +210,8 @@ balancing/health fallback belong to the networking module, independent of provid
 Cross-cutting before stable: benchmarks under fleet load, dependency/SBOM scans,
 end-to-end tests with multiple distributions and Docker versions, backup drill,
 observability, migration compatibility, release signing, accessible responsive UI
-and external security review. Japanese locale should be added by a competent
-translator rather than presenting unreviewed language material.
+and external security review. The Japanese texts still need the review of a
+native speaker; until then the panel and the README say so (ADR-048).
 
 ## v0.1.1: container job state machine
 
@@ -306,3 +306,7 @@ translator rather than presenting unreviewed language material.
 **ADR-046: a name that leads to another is a site without a program (v0.2.0-alpha.35).** It is kept in the same marked block of the proxy, with the address where it leads, so the server remains the only source and nothing is duplicated in the database. It answers 308, which keeps the path and the method. The list of all the domains is put together in the browser from the accounts and the servers, at most four at a time.
 
 **ADR-047: an archive is one more way to bring a version (v0.2.0-alpha.36).** It shares with Git the plan, the checks and the way back; only the step that changes the files is different. The archive waits apart and is compared on the server, so the page shows what will happen and not a guess. The files are not one atomic change: what is replaced is stored before, with its name in a list, so the way back exists even after a power cut. Containers are always created again, because a program that reads its files from the folder would continue with the old ones.
+
+**ADR-048: Japanese is offered before its review, and says so (v0.2.0-alpha.38).** The first plan waited for a translator. Texts that nobody can see do not receive corrections, so they are published with a note in Preferences and in the README. The texts live apart from the other two languages, and a test fails if one is missing. The reviews of the market stay in English, where a wrong nuance could change a decision of purchase.
+
+**ADR-049: the public demo is the same panel (v0.2.0-alpha.38).** It is built from the same code with one variable, opens directly in the demo and has no server behind it, so it cannot drift from the real one or reveal anything. Pages that would be empty are not in its menu, and every figure is marked as simulated.
