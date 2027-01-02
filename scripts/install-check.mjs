@@ -4,6 +4,7 @@
 //   node scripts/install-check.mjs windows ZIP   the archive of the release
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 
@@ -116,14 +117,17 @@ async function readme() {
 
 async function windows() {
   const dir = mkdtempSync(join(tmpdir(), 'kumo '));
-// By its whole path: the one of Git does not open a ZIP.
+  // By its whole path: the one of Git does not open a ZIP.
   execFileSync(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', zip, '-C', dir], { stdio: 'inherit' });
   const root = join(dir, 'Kumo Control');
   const local = join(root, 'local');
   const open = () => spawn('cmd', ['/c', 'Iniciar Kumo.bat'], { cwd: local, stdio: ['ignore', 'inherit', 'inherit'] });
   const cut = (p) => spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'inherit' });
+  // Another program has the usual port of the database: it must not matter.
+  const taken = createServer().listen(54329, '127.0.0.1');
   let p = open();
   await ready();
+  taken.close();
   await enter(join(root, '.env'));
   need(existsSync(join(local, 'pgdata')), 'the database is somewhere else');
   ok('the first start in Windows');

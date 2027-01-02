@@ -21,7 +21,10 @@ const PG_INTEGRITY = {
   '@embedded-postgres/windows-x64': 'sha512-jLDV9O5KmoZbv4HyF/UdbJZrnYJTdWSpGxP0RsTxV46PBNN5Yi1DbfFIrVEqgx3uMK0YUgo4g9LpGKq2AX9YpA==',
   '@embedded-postgres/linux-x64': 'sha512-NKvxtem0CyJY2AEK7zYtoUaE54gO1i1O8lDlafUK9dLY+RKqZOyX9VcYCcCeI7ne507An2sjlwTE0nx37KpO/Q==',
 };
-const PG_PORT = 54329;
+// Windows reparte al azar los puertos desde el 49152, así que el primero puede estar
+// tomado por cualquier programa. Solo Kumo usa este puerto: sirve cualquiera libre.
+const PG_PORTS = [54329, 25439, 26439, 27439, 28439];
+let pgPort = PG_PORTS[0];
 const WEB_PORT = 8080;
 const pgPkg = '@embedded-postgres/' + (win ? 'windows-x64' : 'linux-x64');
 const bin = join(here, 'node_modules', pgPkg, 'native', 'bin');
@@ -167,13 +170,19 @@ function usanLaBase() {
 }
 const nombreDe = (n) => { try { return readFileSync(`/proc/${n}/comm`, 'utf8').trim(); } catch { return ''; } };
 
+// PostgreSQL anota su puerto en la cuarta línea de postmaster.pid.
+function puertoAnotado() {
+  try { return Number(readFileSync(join(data, 'postmaster.pid'), 'utf8').split('\n')[3]) || 0; } catch { return 0; }
+}
+
 // Después de un corte queda anotado un número de proceso. Si ya no existe, PostgreSQL lo
 // resuelve solo al arrancar. Si ahora es de otro programa, la nota se aparta, pero solo
 // cuando es seguro que nadie usa la base: un puerto callado no lo prueba.
 async function corriendo() {
   if (!pgctl('status')) return false;
+  pgPort = puertoAnotado() || pgPort;
   for (let i = 0; i < 120; i++) {
-    if (!(await portFree(PG_PORT))) return true;
+    if (!(await portFree(pgPort))) return true;
     if (usanLaBase() === false) {
       say('PostgreSQL se había cortado. Lo vuelvo a iniciar.');
       renameSync(join(data, 'postmaster.pid'), join(here, 'postmaster.pid.viejo'));
@@ -272,7 +281,14 @@ async function startPostgres(env) {
   }
   if (await corriendo()) { say('PostgreSQL ya estaba corriendo.'); return; }
   say('Iniciando PostgreSQL...');
-  if (!pgctl('-l', pgLog, '-o', `-p ${PG_PORT} -h 127.0.0.1`, '-w', '-t', '60', 'start')) die('PostgreSQL no arrancó. Mirá ' + pgLog);
+  for (const puerto of PG_PORTS) {
+    if (!(await portFree(puerto))) continue;
+    pgPort = puerto;
+    if (pgctl('-l', pgLog, '-o', `-p ${puerto} -h 127.0.0.1`, '-w', '-t', '60', 'start')) return;
+    if (await portFree(puerto)) break; // el motivo no es el puerto
+  }
+  const motivo = existsSync(pgLog) ? '\n' + readFileSync(pgLog, 'utf8').trim().split('\n').slice(-5).join('\n') : '';
+  die('PostgreSQL no arrancó. Mirá ' + pgLog + motivo);
 }
 
 function lanzar(version, env) {
@@ -281,7 +297,7 @@ function lanzar(version, env) {
     env: {
       ...process.env,
       // El usuario "kumo" usa la base "postgres" (el paquete portable no trae createdb).
-      DATABASE_URL: `postgres://kumo:${encodeURIComponent(env.POSTGRES_PASSWORD)}@127.0.0.1:${PG_PORT}/postgres?sslmode=disable`,
+      DATABASE_URL: `postgres://kumo:${encodeURIComponent(env.POSTGRES_PASSWORD)}@127.0.0.1:${pgPort}/postgres?sslmode=disable`,
       KUMO_MASTER_KEY: env.KUMO_MASTER_KEY,
       KUMO_ADMIN_PASSWORD: env.KUMO_ADMIN_PASSWORD,
       KUMO_PUBLIC_ORIGIN: 'http://localhost:8080',

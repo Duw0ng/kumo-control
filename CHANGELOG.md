@@ -16,6 +16,10 @@ mistaken for validated production releases.
 ### Changed
 - The menu of the demo leaves out the pages that had nothing to show.
 
+### Fixed
+- In Windows, Kumo did not open when another program had taken, by chance, the port of its database.
+  Now it uses another one, and when the database does not start the window says why.
+
 ## [0.2.0-alpha.37] — 2027-01-02 (getting ready for the beta)
 
 ### Changed

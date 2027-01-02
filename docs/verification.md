@@ -560,4 +560,5 @@ Second external review. Its four findings about recovery were confirmed in the c
 | The Japanese texts reviewed by a native speaker | PENDING |
 | Public demo in a browser, in computer and phone size: every page of its menu, without errors, overflow or requests to a server | PASS |
 | `go vet`, `go test -race ./...`, types, format and tests of the panel | PASS |
+| Opening Kumo with the port of its database taken, and with Kumo killed and opened again | PASS in Linux; in Windows, see **Actions → Install** |
 | The demo published in GitHub Pages | PENDING: Pages has to be turned on in the repository |
