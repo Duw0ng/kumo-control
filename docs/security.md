@@ -6,22 +6,24 @@ Do not treat it as a multi-tenant security boundary.
 
 ## Trust boundaries and controls
 
-| Threat | v0.1 mitigation | Remaining risk / later work |
+| Threat | What Kumo does | What remains |
 |---|---|---|
-| SSH MITM | Operator supplies independently verified ED25519 SHA256 host fingerprint; matching checked before SSH authentication, every connection | Host-key rotation is unlink/re-enroll; only ED25519 supported |
-| Stored credential theft | AES-256-GCM, random nonces, registration ID as AAD; keys not in API responses/audit | Master key lives in process/env; no HSM, KMS, passphrase support or rotation |
-| Dashboard theft | Single strong bootstrap password, constant-time digest compare, random session tokens hashed in process, HttpOnly SameSite=Strict, Secure with HTTPS, 8h TTL, login throttle | No MFA or multi-user RBAC; per-IP throttle can share limits behind unconfigured proxies; sessions reset on restart |
-| Browser CSRF | Exact configured Origin for non-GET, strict cookies, strict JSON, no CORS; CSP and no-store API responses | Reverse proxy must preserve origin correctly; test cross-site scenarios independently |
-| Remote command injection | Fixed metrics/check commands; Docker operations allowlisted with exact full hex ID. The web terminal is an arbitrary shell by design: separate permission, off by default (see v0.2.0-alpha.2) | SSH account still possesses its own remote privileges |
-| Docker privilege escalation | No TCP daemon exposure; per-server write permission defaults false; confirmation; Docker API uses SSH forwarding | Rootful Docker socket is effectively root-equivalent; application read-only flag is not OS isolation. Admin can enable writes. |
-| Destructive/accidental action | Confirmation, explicit exact target/action, atomic durable job + audit intent required; per-server mutation exclusivity and one controller, no forced stop timeout override | v0.1 has coarse server-level ACL only; no rollback or strong step-up auth |
-| Network misuse / SSRF | Only authenticated admin can choose SSH destinations; 8 parallel read ops plus 4 action workers, deadlines, no HTTP redirect following | A compromised administrator can reach any SSH endpoint routable from the controller; isolate management network and restrict egress externally |
-| Secret leakage in logs | API responses no-store; logs only for authenticated admin; audit omits log content and keys | Containers may log sensitive data; no automated redaction, logs are visible to admin |
-| Audit manipulation | Durable requested + outcome entries, no action if intent write fails; independent short outcome context | DB/control plane administrators can alter records; no cryptographic chain or external export yet. Login/logout audited with IP since v0.1.2; snapshot/list access not fully audited. |
-| Resource exhaustion | Request body 64 KiB, response limits (Docker JSON 8 MiB; logs 1 MiB), remote request deadlines, session limit | No distributed rate limiter, IP allowlists or queue; one instance only |
-| Dependency compromise | Direct versions pinned, CI builds/tests | Transitive lockfiles and image digests not yet established; supply-chain review and scans required before release |
-| Database access | Compose uses private internal network and no published database port | DB connection is unencrypted within Compose network; external DB requires TLS and independent access controls |
-| Remote compromise / hostile data | JSON parsers, bounded output, React text rendering, CSP | A malicious host can falsify all telemetry. Treat data as untrusted. |
+| Somebody between Kumo and a server (SSH) | The operator gives the ED25519 fingerprint, and it is checked before signing in, on every connection | A changed host key means unlinking and registering again; only ED25519 |
+| Theft of stored credentials | AES-256-GCM with the registration as associated data; the API and the audit never return them; the master key can be changed | The master key is in the environment of the process. Whoever has it and the database has every server. Keys with a passphrase are not accepted |
+| Theft of a session or a password | Second factor, attempts limited by account and by address, sessions stored as hashes and revoked at once, HttpOnly and SameSite=Strict cookies, password again for the delicate permissions | The second factor is optional. Without `KUMO_TRUSTED_PROXY_CIDRS`, everybody behind a proxy shares the limit of one address |
+| A user that does more than allowed | Every route is denied unless it says who can use it; a permission for each server | Managing a server with Docker is, in practice, being root in it |
+| Actions sent from another page (CSRF) | Exact `Origin` in everything that changes something and in the WebSockets, strict JSON, no CORS, CSP | A proxy has to keep the origin |
+| Commands injected in a server | Fixed commands, quoted values, names with strict patterns, Docker through its API | The terminal is a shell on purpose: it has its own permission, off at the start |
+| Harm by mistake | Plan before acting, confirmation, typed names for what is protected, one action at a time in each server, no retries when the result is unknown | Data is only recovered from a copy |
+| Code of others: catalog, Git, archives, images | Nothing runs before it is seen with its warnings; links and devices of archives are dropped; an update that asks for new permissions stops | An image can do harm by itself. Builds use the Docker of the server, without isolation |
+| A false update of Kumo | Signed with a key that is not in GitHub nor in Kumo; two builds have to agree; every file checked; trial with a way back | Whoever gets the key and its passphrase can sign. There is no revocation: it needs a new version by another way |
+| Libraries with known faults | Fixed versions with their hashes, images by digest, a weekly check in GitHub | Unknown faults. Kumo does not check the images of your projects |
+| Secrets in logs | Not stored nor audited; only for who has permission in that server | The programs can write them; Kumo does not hide them |
+| A changed audit | Nothing is done if its intent cannot be written; export to CSV | Whoever manages the database can change it; it is not a chain |
+| Requests to internal addresses | Only administrators add servers and web checks; limits of time and size | An administrator can reach whatever Kumo reaches |
+| A server that lies | Limits of size, text shown as text, strict reading | Everything that it says about itself can be false |
+| Overload | Limits of size, of time and of simultaneous work. 50 servers use 29 MB | One single Kumo; no protection against a flood from many addresses |
+| Loss of Kumo | Copies of itself, second destination, tests of restoring | Without the master key the copies are useless: keep it elsewhere |
 
 ## Deployment checklist
 
@@ -43,10 +45,7 @@ Do not treat it as a multi-tenant security boundary.
 
 ## Disclosure
 
-Report vulnerabilities privately to the maintainer; do not post working exploit
-details or credentials in a public issue. A public security contact and support
-policy must be established when the repository is published. No security
-certification or completed penetration test is claimed.
+See [SECURITY.md](../SECURITY.md). No security certification or completed penetration test is claimed.
 
 ### Long-running actions and uncertain outcomes (v0.1.1)
 

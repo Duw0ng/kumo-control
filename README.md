@@ -8,7 +8,7 @@ single web workspace for them. No agent and no Docker TCP port are required.
 [Español](README.es.md) · [Architecture](docs/architecture.md) ·
 [Security](docs/security.md) · [API](docs/openapi.yaml) · [Changelog](CHANGELOG.md)
 
-> **v0.2.0-alpha.36 — development preview, not production-certified.**
+> **v0.2.0-alpha.37 — development preview, not production-certified.**
 > Automated tests cover the server, PostgreSQL and the browser logic. The installation
 > with Docker Compose runs on GitHub on every change. Real-host coverage is partial. See [verification status](docs/verification.md).
 
@@ -56,11 +56,13 @@ the first time. The password is in `.env`, which it creates.
 
 ## Quick start
 
-Prerequisites: Docker Engine/Desktop with Compose v2, Python 3, internet access to
+Prerequisites: Git, Docker Engine/Desktop with Compose v2, Python 3, internet access to
 download the build dependencies. On Windows, use PowerShell or WSL with Docker Desktop
 running; Python may be invoked as `py -3` instead of `python3`.
 
 ```bash
+git clone https://github.com/Duw0ng/kumo-control.git
+cd kumo-control
 python3 scripts/init_env.py
 docker compose up -d --build
 docker compose logs -f kumo
@@ -129,7 +131,7 @@ server needs Docker. The folder in `KUMO_SERVER_BUNDLE` must have `kumo-linux-am
 
 ## Development
 
-Requires Go 1.25+, Node 24+, PostgreSQL 16+ and access to dependency registries.
+Requires Go 1.26+, Node 22.18+, PostgreSQL 16+ and access to dependency registries.
 
 ```bash
 # Backend (set DATABASE_URL, KUMO_ADMIN_PASSWORD and KUMO_MASTER_KEY first)

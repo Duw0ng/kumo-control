@@ -541,3 +541,13 @@ Second external review. Its four findings about recovery were confirmed in the c
 | A real power cut while the files are written | NOT RUN |
 | A server with BusyBox instead of GNU tools | NOT RUN |
 | `go vet`, `go test -race ./...`, types, format, 66 tests of the panel | PASS |
+
+## v0.2.0-alpha.37 (2027-01-02)
+
+| Check | Result |
+|---|---|
+| New Go libraries: hashes, `go vet`, `go test -race ./...` with PostgreSQL | PASS |
+| The commands of the README in a clean Linux: installation, signing in, registering a server, deploying a project, `down` and `up` | See **Actions → Install** |
+| `Kumo-Control-windows.zip` in a clean Windows: first start, and again after closing the window | See **Actions → Install** |
+| Known vulnerabilities in the libraries of Go and of the panel | See **Actions → Vulnerabilities** |
+| A session in a browser with these libraries, against a real server over SSH: import, update, failed update and going back | PASS |

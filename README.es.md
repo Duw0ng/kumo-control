@@ -8,7 +8,7 @@ instalar agentes, migrar aplicaciones ni abrir un puerto TCP de Docker.
 [English](README.md) · [Arquitectura](docs/architecture.md) ·
 [Seguridad](docs/security.md) · [API](docs/openapi.yaml)
 
-> **v0.2.0-alpha.36: vista previa de desarrollo, no certificada para producción.**
+> **v0.2.0-alpha.37: vista previa de desarrollo, no certificada para producción.**
 > Las pruebas automáticas cubren el servidor, PostgreSQL y la lógica del navegador. La
 > instalación con Docker Compose se prueba en GitHub con cada cambio. La cobertura con
 > servidores reales es parcial. Consulta [las verificaciones](docs/verification.md).
@@ -57,15 +57,17 @@ primera vez. La contraseña queda en `.env`, que crea solo.
 
 ## Instalación local
 
-Necesitas Docker con Compose v2, Python 3 y acceso a los registros de dependencias.
-Descomprime el proyecto, abre una terminal en su directorio y ejecuta:
+Necesitas Git, Docker con Compose v2, Python 3 y acceso a los registros de dependencias.
+Abre una terminal y ejecuta:
 
 ```bash
+git clone https://github.com/Duw0ng/kumo-control.git
+cd kumo-control
 python3 scripts/init_env.py
 docker compose up -d --build
 ```
 
-En Windows puedes sustituir el primer comando por `py -3 scripts/init_env.py`.
+En Windows puedes sustituir `python3 scripts/init_env.py` por `py -3 scripts/init_env.py`.
 Abre **http://localhost:8080**, usando exactamente esa dirección. La contraseña
 de administrador está en la variable `KUMO_ADMIN_PASSWORD` de tu archivo
 `.env`. También puedes entrar directamente a la demo interactiva.

@@ -3,6 +3,15 @@
 The project follows Semantic Versioning. Development previews must not be
 mistaken for validated production releases.
 
+## [0.2.0-alpha.37] — 2027-01-02 (getting ready for the beta)
+
+### Changed
+- The Go libraries are updated: PostgreSQL, SSH, SFTP, WebSocket and the system ones.
+- The instructions of the README begin from nothing. GitHub follows them in a clean Linux on every
+  change, and opens the archive for Windows in a clean Windows.
+- GitHub looks every week for known faults in the libraries.
+- The threat model says what Kumo does today, and what it does not.
+
 ## [0.2.0-alpha.36] — 2027-01-01 (new versions from an archive)
 
 ### Added
