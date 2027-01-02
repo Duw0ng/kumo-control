@@ -6,6 +6,7 @@ import { LineChart } from './LineChart';
 import { niceMax } from './chart';
 import { degrees, formatBytes, formatCpu, formatRate } from './usage';
 import { demoHistory } from './demo';
+import { MailPanel } from './MailPanel';
 import { TelegramPanel } from './TelegramPanel';
 import { copy, localeOf, type Language } from './i18n';
 
@@ -501,6 +502,7 @@ function Notifications({ lang }: { lang: Language }) {
   const t = copy[lang];
   const [on, setOn] = useState<boolean | null>(null);
   const [bot, setBot] = useState('');
+  const [mail, setMail] = useState('');
   const [until, setUntil] = useState<string | null>(null);
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
@@ -512,6 +514,7 @@ function Notifications({ lang }: { lang: Language }) {
       .then((r) => {
         setOn(r.discord);
         setBot(r.telegram);
+        setMail(r.mail);
         setUntil(r.silentUntil || null);
       })
       .catch((e) => setError(formatApiError(e, lang)));
@@ -590,7 +593,8 @@ function Notifications({ lang }: { lang: Language }) {
         </form>
       </div>
       {on !== null && <TelegramPanel name={bot} lang={lang} onChange={setBot} />}
-      {(on || bot) && (
+      {on !== null && <MailPanel to={mail} lang={lang} onChange={setMail} />}
+      {(on || bot || mail) && (
         <div className="monitor-note">
           <b>{t.siTitle}</b> <span className="muted tiny">{t.siHelp}</span>
           <div className="action-row">

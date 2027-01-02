@@ -28,6 +28,13 @@ type LinuxChange struct {
 	Admin  bool   `json:"admin"` // only for create
 }
 
+// DropDatabase names one database, or one user with its host (MySQL).
+type DropDatabase struct {
+	Database string `json:"database"`
+	User     string `json:"user"`
+	Host     string `json:"host"`
+}
+
 // NewDatabase answers with a password that is shown once and kept nowhere.
 type NewDatabase struct {
 	Database string `json:"database,omitempty"`

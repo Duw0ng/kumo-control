@@ -79,6 +79,14 @@ func ErrorInfo(e error) (code, message string) {
 		return "database_user", ErrDatabaseUser.Error()
 	case errors.Is(e, ErrDatabaseFail):
 		return "database_failed", ErrDatabaseFail.Error()
+	case errors.Is(e, ErrDatabaseCore):
+		return "database_core", ErrDatabaseCore.Error()
+	case errors.Is(e, ErrDatabaseGone):
+		return "database_gone", ErrDatabaseGone.Error()
+	case errors.Is(e, ErrDatabaseUsed):
+		return "database_used", ErrDatabaseUsed.Error()
+	case errors.Is(e, ErrDatabaseOwns):
+		return "database_owns", ErrDatabaseOwns.Error()
 	case errors.Is(e, ErrHomeStart):
 		return "home_start", ErrHomeStart.Error()
 	case errors.Is(e, ErrHomeBuild):

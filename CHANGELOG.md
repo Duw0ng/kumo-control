@@ -3,6 +3,16 @@
 The project follows Semantic Versioning. Development previews must not be
 mistaken for validated production releases.
 
+## [0.2.0-alpha.39] — 2027-01-02 (mail and databases)
+
+### Added
+- Alerts by mail, with an account of yours (Gmail or any SMTP server), besides Discord and Telegram.
+  The connection is always encrypted, and the account is saved only after a test message goes out.
+- **Backups → Status**: databases and users of PostgreSQL, MySQL and MariaDB can be deleted, one at a
+  time, typing the name. Kumo refuses while a program is connected, says when the last copy was made,
+  and never offers the ones of the system or the administrator.
+- Frequently asked questions, in English and Spanish, and forms to report problems.
+
 ## [0.2.0-alpha.38] — 2027-01-02 (Japanese and a public demo)
 
 ### Added

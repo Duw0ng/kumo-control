@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security / Seguridad
+    url: https://github.com/Duw0ng/kumo-control/security/policy
+    about: Do not write it in public. / No lo escribas en público.
+  - name: Questions / Preguntas
+    url: https://github.com/Duw0ng/kumo-control/blob/main/docs/faq.md
+    about: Frequently asked questions. / Preguntas frecuentes.

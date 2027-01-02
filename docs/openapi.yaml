@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kumo Control API
-  version: 0.2.0-alpha.38
+  version: 0.2.0-alpha.39
   description: Single-admin, self-hosted development preview. Same-origin Origin header required on mutations; cookie session required except health, login and idempotent logout.
 servers:
   - url: http://localhost:8080/api/v1
@@ -1150,6 +1150,31 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '502': {$ref: '#/components/responses/Error'}
+  /servers/{id}/containers/{container}/database/drop:
+    post:
+      summary: Delete one database or one user that nothing is using
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: container, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmName]
+              properties:
+                database: {type: string}
+                user: {type: string}
+                host: {type: string, description: Of the user, in MySQL}
+                confirmName: {type: string, description: The same name, typed again}
+      responses:
+        '200': {description: Deleted}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
   /hooks/{hook}:
     post:
       summary: Signed message of a repository; needs no session
@@ -1228,6 +1253,27 @@ paths:
       summary: Connect a Telegram bot, or remove it with an empty token
       responses:
         '200': { description: Name of the conversation }
+  /notifications/mail:
+    put:
+      summary: Connect a mail account after sending a test message, or remove it with an empty host
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                host: {type: string}
+                port: {type: integer, enum: [465, 587, 2525, 25]}
+                user: {type: string}
+                password: {type: string}
+                from: {type: string}
+                to: {type: array, maxItems: 5, items: {type: string}}
+                lang: {type: string, enum: [en, es, ja]}
+      responses:
+        '200': {description: Who receives the messages}
+        '400': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
   /update:
     get:
       summary: Version, the newer one if there is any, and how the last update went

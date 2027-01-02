@@ -1,6 +1,6 @@
 # Roadmap status
 
-State of every stage at v0.2.0-alpha.38, compared with the code. “Done” means it was
+State of every stage at v0.2.0-alpha.39, compared with the code. “Done” means it was
 tried against a real host; see [verification](verification.md) for each check.
 
 ## 0.1 Server & Docker
@@ -11,7 +11,7 @@ tried against a real host; see [verification](verification.md) for each check.
 - **Done:** details of containers, images, volumes and networks; create, remove, connect; removal of unused images; pause; import of existing Compose projects; plan, apply, rebuild, take down; earlier versions of the files.
 - **Done:** catalog of 60 applications, each one installed by a workflow.
 - **Done:** Compose profiles, missing variables filled in the project's `.env`; status, sizes and users of databases; creating databases with their user and changing passwords.
-- **Missing:** deleting databases and users from Kumo.
+- **Done:** deleting databases and users, one at a time and only when nothing uses them.
 
 ## 0.3 Domains & networking
 - **Done:** Cloudflare DNS with preview; publishing through Caddy, nginx or Kumo's own proxy with HTTPS and restore on refusal; expiry alert of certificates seen by web checks; open ports.
@@ -35,9 +35,8 @@ tried against a real host; see [verification](verification.md) for each check.
 - **Missing:** changing systemd timers; firewalld.
 
 ## 0.7 Databases, backups and monitoring
-- **Done:** copies of PostgreSQL, MySQL, MariaDB and Redis and of folders, daily, encrypted and verified; a second destination, folder or S3; history with network traffic and temperature, alerts, Discord and Telegram; weekly tests of restoring.
+- **Done:** copies of PostgreSQL, MySQL, MariaDB and Redis and of folders, daily, encrypted and verified; a second destination, folder or S3; history with network traffic and temperature, alerts, Discord, Telegram and mail; weekly tests of restoring.
 - **Done:** moving a project with its data to another server.
-- **Missing:** mail as a channel.
 
 ## 0.8 Identity
 - **Done:** users with a permission for each server, administrators, second factor, lasting sessions, immediate revocation, audit with names, retention, filter and CSV export; change of the master key.
@@ -48,4 +47,5 @@ tried against a real host; see [verification](verification.md) for each check.
 - **Done:** signed updates from GitHub, started by hand.
 - **Done:** installation from scratch checked by GitHub in Linux and Windows, weekly check of the libraries, threat model, 50 servers at once, screenshots.
 - **Done:** panel and README in Japanese, still without the review of a native speaker; demo ready to publish in GitHub Pages.
-- **Missing:** templates, FAQ. GitHub offers the list of components (SBOM) in Insights → Dependency graph.
+- **Done:** frequently asked questions, forms for problems and ideas.
+- **Missing:** more project templates. GitHub offers the list of components (SBOM) in Insights → Dependency graph.

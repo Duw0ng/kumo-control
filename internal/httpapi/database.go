@@ -53,6 +53,42 @@ func (a *API) makeDatabase(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// dropDatabase deletes a database or a user. Its name has to be typed again.
+func (a *API) dropDatabase(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		model.DropDatabase
+		ConfirmName string `json:"confirmName"`
+	}
+	if !decode(w, r, &b) {
+		return
+	}
+	name := b.Database + b.User
+	if (b.Database == "") == (b.User == "") || len(name)+len(b.Host) > 400 {
+		failCode(w, 400, "invalid_request", "One database or one user")
+		return
+	}
+	if b.ConfirmName != name {
+		failCode(w, 400, "database_confirm", "Type its exact name")
+		return
+	}
+	a.inDatabase(w, r, func(ctx context.Context, s model.Server, key []byte, c model.Container, engine string) (any, error) {
+		if !s.Control {
+			return nil, errControl
+		}
+		if engine == model.EngineRedis {
+			return nil, remote.ErrDatabaseCore
+		}
+		action := "database.drop"
+		if b.User != "" {
+			action = "database.user.drop"
+		}
+		e := a.noted(ctx, action, s.ID, c.Name+": "+name, func(ctx context.Context) error {
+			return a.remote.DropDatabase(ctx, s, key, c.ID, engine, b.DropDatabase)
+		})
+		return map[string]bool{"deleted": e == nil}, e
+	})
+}
+
 // noted audits a change before and after, and finishes it even if the browser
 // goes away.
 func (a *API) noted(ctx context.Context, action, server, target string, work func(context.Context) error) error {

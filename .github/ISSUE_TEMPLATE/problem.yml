@@ -1,0 +1,28 @@
+name: Problem / Problema
+description: Something does not work. English or Spanish. / Algo no funciona. En inglés o español.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste here the `.env` file, keys, tokens, passwords or public addresses of your servers.
+        Nunca pegues aquí el archivo `.env`, claves, tokens, contraseñas ni direcciones públicas de tus servidores.
+  - type: input
+    id: version
+    attributes: {label: Version of Kumo / Versión de Kumo, placeholder: 0.2.0-alpha.39}
+    validations: {required: true}
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does Kumo run? / ¿Dónde corre Kumo?
+      options: [Windows (zip), Docker Compose, In a server / En un servidor (Always-on Kumo), Development / Desarrollo]
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / ¿Qué pasó y qué esperabas?
+      description: The steps to repeat it, and the text of the error. / Los pasos para repetirlo y el texto del error.
+    validations: {required: true}
+  - type: input
+    id: server
+    attributes: {label: System and Docker of the server / Sistema y Docker del servidor, placeholder: "Ubuntu 24.04, Docker 29"}

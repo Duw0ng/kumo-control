@@ -512,6 +512,39 @@ export const messages: Record<string, [string, string]> = {
     'La contraseña de ese usuario no se cambia desde aquí.',
   ],
   database_failed: ['The database refused the change.', 'La base rechazó el cambio.'],
+  mail_invalid: [
+    'Check the server and the addresses. The user and the password go together.',
+    'Revisa el servidor y las direcciones. El usuario y la contraseña van juntos.',
+  ],
+  mail_reach: [
+    'The mail server did not answer with a secure connection. Check its name and the port.',
+    'El servidor de correo no respondió con una conexión segura. Revisa su nombre y el puerto.',
+  ],
+  mail_login: [
+    'The mail server refused the user or the password. Gmail needs an application password.',
+    'El servidor de correo rechazó el usuario o la contraseña. Gmail pide una contraseña de aplicación.',
+  ],
+  mail_refused: [
+    'The mail server refused the message. Check the sender and who receives it.',
+    'El servidor de correo rechazó el mensaje. Revisa el remitente y los destinatarios.',
+  ],
+  database_confirm: ['Type its exact name.', 'Escribe su nombre exacto.'],
+  database_core: [
+    'Kumo does not delete that one: it belongs to the system or to the administrator, or has an unusual name.',
+    'Kumo no borra ese: es del sistema o del administrador, o tiene un nombre poco común.',
+  ],
+  database_gone: [
+    'That database or user no longer exists.',
+    'Esa base o ese usuario ya no existe.',
+  ],
+  database_used: [
+    'A program is connected to it. Stop that program first and try again.',
+    'Hay un programa conectado. Detén primero ese programa y prueba de nuevo.',
+  ],
+  database_owns: [
+    'That user still owns a database, or has permissions in one. Delete the database first.',
+    'Ese usuario todavía es dueño de una base, o tiene permisos en una. Borra primero la base.',
+  ],
   update_key: [
     'This Kumo has no key to check versions with.',
     'Este Kumo no tiene una clave para comprobar versiones.',

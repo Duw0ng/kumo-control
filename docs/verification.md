@@ -562,3 +562,13 @@ Second external review. Its four findings about recovery were confirmed in the c
 | `go vet`, `go test -race ./...`, types, format and tests of the panel | PASS |
 | Opening Kumo with the port of its database taken, and with Kumo killed and opened again | PASS in Linux; in Windows, see **Actions → Install** |
 | The demo published in GitHub Pages | PENDING: Pages has to be turned on in the repository |
+
+## v0.2.0-alpha.39 (2027-01-02)
+
+| Check | Result |
+|---|---|
+| Mail against a test server: TLS from the start and STARTTLS, both ways to sign in, wrong password, refused recipient, certificate of another name, server without encryption (the password is not sent) | PASS, in `go test` |
+| Mail with a real account of a provider | PENDING |
+| PostgreSQL in a real server, from a browser: create, refuse while a program is connected, refuse the user that still owns it, delete both | PASS |
+| MariaDB: the same orders against a real server of it, by hand | PASS |
+| MySQL of Oracle | NOT RUN |

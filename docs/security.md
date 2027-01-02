@@ -308,3 +308,10 @@ Reviewed by reading: sessions, second factor, permissions of every route, what e
 - `.env`, keys and database files that already are on the server win over the ones of the archive. A file is only deleted when the previous archive brought it and nobody changed it since.
 - It needs the permission to manage the server. New permissions asked by the new files stop it for review, as with Git.
 - What is replaced stays in `~/.kumo/uploads`, readable only by the SSH user, for the last three versions. It can contain what the old files had.
+
+## v0.2.0-alpha.39: mail and deleting databases
+
+- The password of the mail account is stored encrypted with the master key and never returned. Kumo speaks with the mail server only over TLS with a valid certificate; if the server does not offer it, nothing is sent, the password included. The names of servers, containers and addresses in the alerts pass through that server and the ones of who receives them.
+- Addresses are accepted only bare, so a name cannot add headers or recipients to a message. The answers of the mail server are not shown: they can repeat the account.
+- An administrator chooses the mail server, so Kumo can be told to connect to an internal address in those four ports. It learns only whether a mail server answered there.
+- Deleting a database needs the permissions to manage the server, to control containers and to read databases, and its name typed again. Kumo checks that it exists, that it is not of the system and that nobody is connected. Nothing is forced: the engine has the last word. It goes to the audit log.

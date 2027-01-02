@@ -1,0 +1,9 @@
+name: Idea
+description: Something that you would like Kumo to do. / Algo que te gustaría que Kumo haga.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need to do, and how do you do it now? / ¿Qué necesitas hacer y cómo lo haces ahora?
+    validations: {required: true}

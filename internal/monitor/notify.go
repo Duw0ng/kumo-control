@@ -111,6 +111,9 @@ func (n *Notifier) run(ctx context.Context) {
 			if c, e := n.LoadTelegram(ctx); e == nil && c != nil {
 				n.insist(ctx, "Telegram", func() error { return n.PostTelegram(ctx, *c, Text(c.Lang, m.name, m.alert, m.open)) })
 			}
+			if c, e := n.LoadMail(ctx); e == nil && c != nil {
+				n.insist(ctx, "Mail", func() error { return n.PostMail(ctx, *c, Text(c.Lang, m.name, m.alert, m.open)) })
+			}
 		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Duw0ng/kumo-control/internal/model"
@@ -129,7 +130,7 @@ func (a *API) deleteCheck(w http.ResponseWriter, r *http.Request) {
 // notifications never returns the address, only whether there is one.
 func (a *API) notifications(w http.ResponseWriter, r *http.Request) {
 	if !who(r.Context()).Admin {
-		respond(w, 200, map[string]any{"discord": false, "telegram": ""})
+		respond(w, 200, map[string]any{"discord": false, "telegram": "", "mail": ""})
 		return
 	}
 	c, e := a.notifier.Load(r.Context())
@@ -141,11 +142,19 @@ func (a *API) notifications(w http.ResponseWriter, r *http.Request) {
 	if e == nil {
 		e = be
 	}
+	post, pe := a.notifier.LoadMail(r.Context())
+	to := ""
+	if post != nil {
+		to = strings.Join(post.To, ", ")
+	}
+	if e == nil {
+		e = pe
+	}
 	until, se := a.notifier.Silent(r.Context())
 	if e == nil {
 		e = se
 	}
-	a.answer(w, map[string]any{"discord": c != nil, "telegram": name, "silentUntil": until}, e)
+	a.answer(w, map[string]any{"discord": c != nil, "telegram": name, "mail": to, "silentUntil": until}, e)
 }
 func (a *API) setNotifications(w http.ResponseWriter, r *http.Request) {
 	var b struct {
@@ -171,6 +180,10 @@ func (a *API) setNotifications(w http.ResponseWriter, r *http.Request) {
 func (a *API) testNotification(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("channel") == "telegram" {
 		a.testTelegram(w, r)
+		return
+	}
+	if r.URL.Query().Get("channel") == "mail" {
+		a.testMail(w, r)
 		return
 	}
 	c, e := a.notifier.Load(r.Context())

@@ -8,7 +8,7 @@ single web workspace for them. No agent and no Docker TCP port are required.
 [Español](README.es.md) · [日本語](README.ja.md) · [Architecture](docs/architecture.md) ·
 [Security](docs/security.md) · [API](docs/openapi.yaml) · [Changelog](CHANGELOG.md)
 
-> **v0.2.0-alpha.38 — development preview, not production-certified.**
+> **v0.2.0-alpha.39 — development preview, not production-certified.**
 > Automated tests cover the server, PostgreSQL and the browser logic. The installation
 > with Docker Compose runs on GitHub on every change. Real-host coverage is partial. See [verification status](docs/verification.md).
 
@@ -17,7 +17,7 @@ single web workspace for them. No agent and no Docker TCP port are required.
 ## What is included
 
 **Servers:** SSH with a pinned ED25519 identity, no agent. Live metrics, history, alerts to
-Discord and Telegram, services, scheduled tasks, Linux users and their keys, ufw, iptables and the
+Discord, Telegram and mail, services, scheduled tasks, Linux users and their keys, ufw, iptables and the
 firewall of Oracle Cloud, terminal and files.
 
 **Docker:** projects, containers, images, volumes and networks; Compose files with a plan before each
@@ -32,7 +32,8 @@ return to the previous version, test copies that pass to production.
 certificates.
 
 **Data:** encrypted daily copies of PostgreSQL, MySQL, MariaDB, Redis and folders, a second
-destination (folder or S3) and weekly tests of restoring; creating databases and users.
+destination (folder or S3) and weekly tests of restoring; creating and deleting databases and
+users.
 
 **Costs:** comparison of servers and domains of many providers with their sources, without buying,
 and renewal dates of what you own.
@@ -43,10 +44,11 @@ Spanish and Japanese, light and dark, mobile, and a demo that contacts no server
 **Kumo itself:** lives in your computer or in one of your servers, copies its own database, and
 updates itself with signed versions.
 
-**Not implemented yet:** mail alerts, sign-in with Google or GitHub, other DNS providers, SSH keys
+**Not implemented yet:** sign-in with Google or GitHub, other DNS providers, SSH keys
 with a passphrase, rootless Docker. See the [roadmap](docs/roadmap.md).
 
-**Start here:** [deploying a website](docs/deploy-a-website.md).
+**Start here:** [deploying a website](docs/deploy-a-website.md) ·
+[frequently asked questions](docs/faq.md).
 
 ## Windows, without Docker
 

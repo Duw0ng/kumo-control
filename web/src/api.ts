@@ -318,6 +318,16 @@ export const api = {
       user,
       confirm: true,
     }),
+  dropDatabase: (
+    id: string,
+    container: string,
+    target: { database?: string; user?: string; host?: string },
+    confirmName: string,
+  ) =>
+    request('/servers/' + id + '/containers/' + container + '/database/drop', 'POST', {
+      ...target,
+      confirmName,
+    }),
   tasks: (id: string) => request<Tasks>('/servers/' + id + '/tasks'),
   taskOutput: (id: string, task: string) =>
     request<{ text: string }>('/servers/' + id + '/tasks/' + task),
@@ -542,13 +552,26 @@ export const api = {
   silence: (hours: number) =>
     request<{ silentUntil: string | null }>('/notifications/silence', 'PUT', { hours }),
   notifications: () =>
-    request<{ discord: boolean; telegram: string; silentUntil?: string | null }>('/notifications'),
+    request<{ discord: boolean; telegram: string; mail: string; silentUntil?: string | null }>(
+      '/notifications',
+    ),
   setNotifications: (discord: string, lang: string) =>
     request<{ discord: boolean }>('/notifications', 'PUT', { discord, lang }),
   testNotification: (channel = '') =>
     request('/notifications/test' + (channel && '?channel=' + channel), 'POST', {}),
   telegramChats: (token: string) =>
     request<{ id: string; name: string }[]>('/notifications/telegram/chats', 'POST', { token }),
+  setMail: (
+    account: {
+      host: string;
+      port: number;
+      user: string;
+      password: string;
+      from: string;
+      to: string[];
+    },
+    lang: string,
+  ) => request<{ mail: string }>('/notifications/mail', 'PUT', { ...account, lang }),
   setTelegram: (token: string, chat: string, name: string, lang: string) =>
     request<{ telegram: string }>('/notifications/telegram', 'PUT', { token, chat, name, lang }),
   files: (id: string, path: string) =>

@@ -8,7 +8,7 @@ instalar agentes, migrar aplicaciones ni abrir un puerto TCP de Docker.
 [English](README.md) · [日本語](README.ja.md) · [Arquitectura](docs/architecture.md) ·
 [Seguridad](docs/security.md) · [API](docs/openapi.yaml)
 
-> **v0.2.0-alpha.38: vista previa de desarrollo, no certificada para producción.**
+> **v0.2.0-alpha.39: vista previa de desarrollo, no certificada para producción.**
 > Las pruebas automáticas cubren el servidor, PostgreSQL y la lógica del navegador. La
 > instalación con Docker Compose se prueba en GitHub con cada cambio. La cobertura con
 > servidores reales es parcial. Consulta [las verificaciones](docs/verification.md).
@@ -18,7 +18,7 @@ instalar agentes, migrar aplicaciones ni abrir un puerto TCP de Docker.
 ## Qué incluye
 
 **Servidores:** SSH con identidad ED25519 fijada, sin agente. Métricas en vivo, historial, avisos por
-Discord y Telegram, servicios, tareas programadas, usuarios de Linux y sus claves, ufw, iptables y el
+Discord, Telegram y correo, servicios, tareas programadas, usuarios de Linux y sus claves, ufw, iptables y el
 firewall de Oracle Cloud, terminal y archivos.
 
 **Docker:** proyectos, contenedores, imágenes, volúmenes y redes; archivos de Compose con un plan
@@ -33,7 +33,8 @@ de salud y vuelta a la versión anterior, copias de prueba que pasan a producci�
 certificados.
 
 **Datos:** copias diarias cifradas de PostgreSQL, MySQL, MariaDB, Redis y carpetas, un segundo destino
-(carpeta o S3) y pruebas semanales de restauración; creación de bases y usuarios.
+(carpeta o S3) y pruebas semanales de restauración; creación y borrado de bases y
+usuarios.
 
 **Costos:** comparación de servidores y dominios de muchos proveedores con sus fuentes, sin comprar, y
 vencimientos de lo que ya tienes.
@@ -44,10 +45,11 @@ claro y oscuro, versión móvil y una demo que no contacta servidores.
 **El propio Kumo:** vive en tu computadora o en uno de tus servidores, copia su base y se actualiza
 solo con versiones firmadas.
 
-**Todavía no:** avisos por mail, entrada con Google o GitHub, otros proveedores de DNS, claves SSH con
+**Todavía no:** entrada con Google o GitHub, otros proveedores de DNS, claves SSH con
 frase de paso, Docker sin root. Ver el [roadmap](docs/roadmap.md).
 
-**Empieza aquí:** [desplegar una web](docs/desplegar-una-web.md).
+**Empieza aquí:** [desplegar una web](docs/desplegar-una-web.md) ·
+[preguntas frecuentes](docs/preguntas-frecuentes.md).
 
 ## Windows, sin Docker
 

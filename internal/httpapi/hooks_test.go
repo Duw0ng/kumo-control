@@ -221,6 +221,11 @@ func TestTelegramAndCopyTests(t *testing.T) {
 	f.call("POST", "/notifications/telegram/chats", `{"token":"x"}`, 400)
 	f.call("PUT", "/notifications/telegram", `{"token":"x","chat":"1"}`, 400)
 	f.call("POST", "/notifications/test?channel=telegram", `{}`, 409)
+	f.call("POST", "/notifications/test?channel=mail", `{}`, 409)
+	f.call("PUT", "/notifications/mail", `{"host":"mail.example.com","port":80,"from":"a@example.com","to":["b@example.com"]}`, 400)
+	db := "/servers/srv/containers/" + strings.Repeat("a", 64) + "/database/drop"
+	f.call("POST", db, `{"database":"shop","confirmName":"shap"}`, 400)
+	f.call("POST", db, `{"database":"shop","user":"shop","confirmName":"shopshop"}`, 400)
 	f.call("POST", "/backups/none/test", `{}`, 400)
 	f.call("POST", "/backups/none/test", `{"confirm":true}`, 404)
 }
@@ -233,6 +238,9 @@ func (f *fakeRemote) LinuxUsers(context.Context, model.Server, []byte) ([]model.
 }
 func (f *fakeRemote) ChangeLinuxUser(context.Context, model.Server, []byte, model.LinuxChange) ([]model.LinuxUser, error) {
 	return []model.LinuxUser{}, nil
+}
+func (f *fakeRemote) DropDatabase(context.Context, model.Server, []byte, string, string, model.DropDatabase) error {
+	return nil
 }
 func (f *fakeRemote) MakeDatabase(_ context.Context, _ model.Server, _ []byte, _, _, database, user string) (model.NewDatabase, error) {
 	return model.NewDatabase{Database: database, User: user, Password: "once"}, nil

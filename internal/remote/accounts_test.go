@@ -127,3 +127,28 @@ func TestDescribeCertificate(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+func TestDropOrders(t *testing.T) {
+	for _, x := range []struct {
+		engine string
+		d      model.DropDatabase
+		want   string
+	}{
+		{model.EnginePostgres, model.DropDatabase{Database: "Shop-1"}, "drop database \"Shop-1\";\n"},
+		{model.EnginePostgres, model.DropDatabase{User: "shop"}, "drop role \"shop\";\n"},
+		{model.EngineMySQL, model.DropDatabase{Database: "shop"}, "drop database `shop`;\n"},
+		{model.EngineMySQL, model.DropDatabase{User: "shop", Host: "10.0.%"}, "drop user 'shop'@'10.0.%';\n"},
+	} {
+		if got := dropOrders(x.engine, x.d); got != x.want {
+			t.Error(got)
+		}
+	}
+	for name, want := range map[string]bool{"Shop-1": true, "a.b": true, `a"b`: false, "a`b": false, "a'b": false, "a b": false, "-a": false, "": false, "a\\": false} {
+		if knownName.MatchString(name) != want {
+			t.Error(name)
+		}
+	}
+	if knownHost.MatchString("a'b") {
+		t.Error("host")
+	}
+}

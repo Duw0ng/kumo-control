@@ -24,3 +24,12 @@ export function publishedBy(
     )?.name || ''
   );
 }
+
+// coreDatabase recognizes what the database server itself needs, so the panel
+// does not offer to delete it. The server of Kumo refuses it anyway.
+export const coreDatabase = (name: string) =>
+  !name ||
+  /^(pg_|mysql\.|mariadb\.)/.test(name) ||
+  /^(postgres|template[01]|mysql|sys|information_schema|performance_schema|root|admin|public|none|user|all|default)$/i.test(
+    name,
+  );

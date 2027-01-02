@@ -51,6 +51,7 @@ type Manager interface {
 	EnableFirewall(ctx context.Context, s model.Server, key []byte, ports []model.FirewallRule) (model.Firewall, error)
 	LinuxUsers(ctx context.Context, s model.Server, key []byte) ([]model.LinuxUser, error)
 	ChangeLinuxUser(ctx context.Context, s model.Server, key []byte, change model.LinuxChange) ([]model.LinuxUser, error)
+	DropDatabase(ctx context.Context, s model.Server, key []byte, id, engine string, d model.DropDatabase) error
 	MakeDatabase(ctx context.Context, s model.Server, key []byte, id, engine, database, user string) (model.NewDatabase, error)
 	Certificates(ctx context.Context, s model.Server, key []byte) ([]model.SiteCertificate, error)
 	Tasks(ctx context.Context, s model.Server, key []byte) (model.Tasks, error)
